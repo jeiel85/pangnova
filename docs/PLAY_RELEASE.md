@@ -3,13 +3,13 @@
 채널은 Google Play 하나입니다. 앱 내부 자동 업데이트 코드가 없어 flavor를 나누지 않았습니다.
 
 ## 순서
-1. 업로드 키 생성 → `.keystore/`에 두고 `G:\내 드라이브\모바일 앱 개발\Pangnova\릴리즈 키스토어\`에 백업
+1. 업로드 키 생성 → `.keystore/`에 두고 저장소 밖에 백업
 2. `npm run android:play` → `android/app/build/outputs/bundle/release/app-release.aab`
-3. 개인정보처리방침을 공개 URL에 게시(`docs/privacy.html`)
-4. Play Console(EL Studio)에서 앱 만들기 — **이때 `com.jeiel85.pangnova`가 영구 확정됩니다**
-5. 서비스 계정 `play-publisher@…`에 이 앱의 출시 권한 부여
+3. 개인정보처리방침을 공개 URL에 게시(`docs/privacy.html` → https://jeiel85.github.io/pangnova/privacy.html)
+4. Play Console에서 앱 만들기 — **이때 `com.jeiel85.pangnova`가 영구 확정됩니다**
+5. 업로드용 서비스 계정에 이 앱의 출시 권한 부여
 6. 아래 값과 `store/` 자료 입력
-7. `play-publish` 스킬로 AAB 업로드(첫 업로드는 `-Status draft`, 트랙 `internal`)
+7. `play-publish` 스킬로 AAB 업로드(트랙 `alpha`(비공개 테스트))
 
 ## 콘솔 입력값
 | 항목 | 값 |

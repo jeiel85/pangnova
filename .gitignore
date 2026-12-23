@@ -8,3 +8,4 @@ test-results/
 
 # Release signing - never commit (backed up to Google Drive)
 .keystore/
+hs_err_pid*.log
