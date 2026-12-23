@@ -9,6 +9,11 @@ await withGame({ width: 412, height: 915 }, async (page) => {
   await page.waitForSelector('h1');
   await page.waitForTimeout(2600);
   await shot('1-title');
+  // Tablets in landscape show the game in a 4:5 window; every title button must fit.
+  await page.setViewportSize({ width: 800, height: 1000 });
+  const bottom = await page.evaluate(() => document.querySelector('[data-act="settings"]').getBoundingClientRect().bottom);
+  if (bottom > 1000) throw new Error(`Title buttons are cut off (bottom=${bottom})`);
+  await page.setViewportSize({ width: 412, height: 915 });
   await act('play');
   await page.waitForTimeout(1000);
   await page.mouse.move(206, 520);
