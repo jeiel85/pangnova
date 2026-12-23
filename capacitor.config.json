@@ -1,0 +1,6 @@
+{
+  "appId": "com.jeiel85.pangnova",
+  "appName": "팡노바",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#1d1440" }
+}

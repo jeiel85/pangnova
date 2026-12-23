@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pangnova</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/main.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div class="bar">
+    <div class="chip" id="hStage"></div>
+    <div id="hScore">0</div>
+    <button class="icon-btn" id="hPause" aria-label="pause"></button>
+  </div>
+  <div class="bar second">
+    <div id="hHearts" class="pips"></div>
+    <div class="meter"><i id="hFill"></i><b id="hGoal"></b></div>
+    <div id="hTaps" class="pips"></div>
+  </div>
+</div>
+<div id="combo" aria-hidden="true"><b></b><span></span></div>
+<div id="cheer" aria-hidden="true"></div>
+<div id="hint" hidden></div>
+<div id="banner" role="status" hidden></div>
+<div id="screen" hidden></div>
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>

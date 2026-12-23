@@ -1,0 +1,34 @@
+{
+  "name": "pangnova",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One-tap chain reaction arcade game",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite --port 8316 --strictPort",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "smoke": "node scripts/smoke.mjs",
+    "balance": "node scripts/balance.mjs",
+    "assets": "node scripts/render-assets.mjs",
+    "shots": "node scripts/store-shots.mjs",
+    "android:sync": "vite build && cap sync android",
+    "android:debug": "npm run android:sync && node scripts/gradlew.mjs assembleDebug",
+    "android:play": "npm run android:sync && node scripts/gradlew.mjs bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@fontsource/black-han-sans": "^5.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
+  }
+}

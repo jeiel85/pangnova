@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pangnova</string>
+    <string name="title_activity_main">Pangnova</string>
+    <string name="package_name">com.jeiel85.pangnova</string>
+    <string name="custom_url_scheme">com.jeiel85.pangnova</string>
+</resources>

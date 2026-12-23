@@ -1,0 +1,169 @@
+// View: DOM side (HUD, overlays). Reports taps on `data-act` buttons to one callback.
+import { ICON } from './icons.js';
+import { THEME_LOOK } from './themes.js';
+import { LAB, THEMES } from '../game/config.js';
+import { formatNumber, getLang, list, t } from '../i18n.js';
+
+const $ = (id) => document.getElementById(id);
+const pips = (icon, on, total, color) =>
+  Array.from({ length: Math.max(on, total) }, (_, i) => `<span class="${i < on ? '' : 'off'}" style="color:${color}">${ICON[icon]}</span>`).join('');
+
+export class Hud {
+  constructor(onAction) {
+    this.cache = {};
+    this.el = { hud: $('hud'), screen: $('screen'), combo: $('combo'), cheer: $('cheer'), hint: $('hint'), banner: $('banner') };
+    $('hPause').innerHTML = ICON.pause;
+    $('hPause').addEventListener('click', () => onAction('pause'));
+    this.el.screen.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (b && !b.disabled) onAction(b.dataset.act, b.dataset.arg);
+    });
+  }
+
+  set(id, value, apply) {
+    if (this.cache[id] === value) return;
+    this.cache[id] = value;
+    apply(value);
+  }
+
+  update(sim, shownScore) {
+    const boss = sim.spec.boss;
+    this.set('stage', `${boss}${sim.stage}${getLang()}`, () => {
+      const el = $('hStage');
+      el.textContent = `${boss ? t('boss') : t('stage')} ${sim.stage}`;
+      el.classList.toggle('boss', boss);
+    });
+    this.set('score', formatNumber(shownScore), (v) => { $('hScore').textContent = v; });
+    this.set('hearts', sim.hearts, (v) => {
+      $('hHearts').innerHTML = v > 4 ? `${pips('heart', 1, 1, 'var(--coral)')}<b>${v}</b>` : pips('heart', v, 2, 'var(--coral)');
+    });
+    const max = sim.value('tap');
+    this.set('taps', `${sim.taps}/${max}`, () => { $('hTaps').innerHTML = pips('tap', sim.taps, max, 'var(--lemon)'); });
+    const total = boss ? sim.spec.bossHp : sim.spec.target;
+    const done = total - sim.remaining;
+    this.set('fill', done / total, (v) => {
+      $('hFill').style.transform = `scaleX(${v})`;
+      $('hFill').parentNode.classList.toggle('full', v >= 1);
+    });
+    this.set('goal', `${done}/${total}`, (v) => { $('hGoal').textContent = v; });
+  }
+
+  combo(chain) {
+    const { combo } = this.el;
+    combo.querySelector('b').textContent = chain;
+    combo.querySelector('span').textContent = t('chain');
+    combo.classList.add('on');
+    combo.firstElementChild.animate(
+      [{ transform: `scale(${1.25 + Math.min(0.5, chain / 200)}) rotate(${(chain % 2 ? 1 : -1) * 4}deg)` }, { transform: 'scale(1)' }],
+      { duration: 140, easing: 'ease-out' },
+    );
+  }
+
+  comboOff() { this.el.combo.classList.remove('on'); }
+
+  cheer(level) {
+    const el = this.el.cheer;
+    el.textContent = list('cheers')[level];
+    el.classList.toggle('long', el.textContent.length > 7);
+    el.style.color = ['var(--mint)', 'var(--sky)', 'var(--lemon)', 'var(--coral)', 'var(--grape)', 'var(--lemon)'][level];
+    el.animate([
+      { opacity: 0, transform: 'scale(2.2) rotate(6deg)' },
+      { opacity: 1, transform: 'scale(1) rotate(-5deg)', offset: 0.16 },
+      { opacity: 1, transform: 'scale(1.06) rotate(-5deg)', offset: 0.75 },
+      { opacity: 0, transform: 'scale(1.2) rotate(-5deg)' },
+    ], { duration: 1000 });
+  }
+
+  hint(text) {
+    this.el.hint.hidden = !text;
+    this.el.hint.textContent = text ?? '';
+  }
+
+  banner(title, sub = '', bad = false) {
+    const el = this.el.banner;
+    el.hidden = !title;
+    if (!title) return;
+    el.classList.toggle('bad', bad);
+    el.innerHTML = `<b>${title}</b>${sub}`;
+    el.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.15)', offset: 0.7 }, { transform: 'none' }], { duration: 220 });
+  }
+
+  show(html, dim = true) {
+    this.el.screen.innerHTML = html;
+    this.el.screen.classList.toggle('dim', dim);
+    this.el.screen.hidden = false;
+    this.el.screen.scrollTop = 0;
+  }
+
+  hide() { this.el.screen.hidden = true; }
+
+  title(save) {
+    this.show(`
+      <h1 class="${t('title').length > 4 ? 'long' : ''}">${t('title')}</h1>
+      <p class="tag">${t('tagline')}</p>
+      <div class="gap"></div>
+      <div class="stats"><div>${t('best')}<b>${formatNumber(save.bestScore)}</b></div><div>${t('bestStage')}<b>${save.bestStage}</b></div><div>${t('bestChain')}<b>${save.bestChain}</b></div></div>
+      <button class="btn main" data-act="play">${t('play')}</button>
+      <div class="row"><button class="btn" data-act="lab">${t('lab')}</button><button class="btn" data-act="settings">${t('settings')}</button></div>`, false);
+  }
+
+  pick(cards) {
+    this.show(`<h2>${t('pick')}</h2>${cards.map((c, i) => {
+      const [name, desc] = list('perk')[c.id];
+      const level = c.level ? t('levels', { a: c.level, b: c.level + c.levels }) : t('newCard');
+      return `<button class="card ${c.rarity}" data-act="card" data-arg="${i}"><span class="ico">${ICON[PERK_ICON[c.id]]}</span><b>${name}</b><em>${desc}</em><small>${t(c.rarity)} · ${c.id === 'heart' ? '+1' : level}</small></button>`;
+    }).join('')}`);
+  }
+
+  over(sim, result) {
+    this.show(`
+      <h2>${t('over')}</h2>
+      ${result.newBest ? `<div class="new">${t('newBest')}</div>` : ''}
+      <div class="score-big">${formatNumber(sim.score)}</div>
+      <div class="stats"><div>${t('stage')}<b>${sim.stage}</b></div><div>${t('bestChain')}<b>${sim.bestChain}</b></div><div>${t('dust')}<b style="color:var(--lemon)">+${result.dust}</b></div></div>
+      <button class="btn main" data-act="play">${t('restart')}</button>
+      <div class="row"><button class="btn" data-act="lab">${t('lab')}</button><button class="btn" data-act="home">${t('home')}</button></div>`);
+  }
+
+  lab(save) {
+    const items = Object.entries(LAB).map(([id, it]) => {
+      const l = save.lab[id];
+      const [name, desc] = list('labItem')[id];
+      const full = l >= it.max;
+      return `<div class="item"><p>${name} ${l}/${it.max}<small>${desc}</small></p><button class="btn" data-act="buy" data-arg="${id}" ${full || save.dust < it.cost(l) ? 'disabled' : ''}>${full ? t('max') : `${ICON.star} ${it.cost(l)}`}</button></div>`;
+    }).join('');
+    const themes = THEMES.map(({ id, stage }) => {
+      const open = stage <= Math.max(1, save.bestStage);
+      const c = THEME_LOOK[id].css;
+      return `<div class="item"><span class="swatch" style="background:radial-gradient(${c.dot} 45%,${c.base} 48%)"></span><p>${list('themeName')[id]}${open ? '' : `<small>${t('locked', { n: stage })}</small>`}</p><button class="btn" data-act="theme" data-arg="${id}" ${!open || save.theme === id ? 'disabled' : ''}>${save.theme === id ? t('using') : t('use')}</button></div>`;
+    }).join('');
+    const top = this.el.screen.scrollTop;
+    this.show(`<h2>${t('lab')}</h2><div class="stats"><div>${t('dust')}<b style="color:var(--lemon)">${ICON.star} ${save.dust.toLocaleString('en-US')}</b></div></div><p style="text-align:center">${t('labIntro')}</p><div class="list">${items}</div><h2>${t('themes')}</h2><div class="list">${themes}</div><button class="btn" data-act="home">${t('close')}</button>`);
+    this.el.screen.scrollTop = top;
+  }
+
+  toggles(save) {
+    const row = (k) => `<div class="item"><p>${t(k)}</p><button class="btn" data-act="toggle" data-arg="${k}" role="switch" aria-checked="${save[k]}" aria-label="${t(k)}" style="${save[k] ? '' : 'background:#4a3a72;color:#cbbcf0'}">${save[k] ? 'ON' : 'OFF'}</button></div>`;
+    return ['sound', 'music', 'haptics', 'calm'].map(row).join('');
+  }
+
+  settings(save, version) {
+    this.show(`<h2>${t('settings')}</h2><div class="list">${this.toggles(save)}<div class="item"><p>${t('language')}</p><button class="btn" data-act="lang">${getLang() === 'ko' ? '한국어' : 'English'}</button></div></div>
+      <div class="row"><button class="btn" data-act="privacy">${t('privacy')}</button><button class="btn" data-act="licenses">${t('licenses')}</button></div>
+      <button class="btn" data-act="home">${t('close')}</button><p style="text-align:center;opacity:.7">v${version}</p>`);
+  }
+
+  pause(save) {
+    this.show(`<h2>${t('paused')}</h2><div class="list">${this.toggles(save)}</div><button class="btn main" data-act="resume">${t('resume')}</button><button class="btn" data-act="quit">${t('quit')}</button>`);
+  }
+
+  text(title, body) {
+    this.show(`<h2>${title}</h2><div class="text"></div><button class="btn" data-act="settings">${t('close')}</button>`);
+    this.el.screen.querySelector('.text').textContent = body;
+  }
+}
+
+const PERK_ICON = {
+  radius: 'blast', linger: 'clock', bolt: 'bolt', shard: 'shard', gold: 'star', combo: 'combo',
+  tap: 'tap', gravity: 'gravity', bomb: 'bomb', echo: 'echo', crowd: 'crowd', heart: 'heart',
+};

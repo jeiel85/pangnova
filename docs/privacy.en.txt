@@ -1,0 +1,18 @@
+Pangnova Privacy Policy
+
+Effective date: 23 December 2026
+
+1. Information we collect
+Pangnova does not collect personal information. It has no accounts, no ads and no analytics, and it does not send usage data to any server.
+
+2. Information stored on your device
+Your best scores, stardust, upgrades and settings are stored only on your device. They are deleted when you uninstall the app or clear its data. If device backup is turned on, they may be included in your Google account backup, which the developer cannot see.
+
+3. Permissions
+The app uses the vibration permission for haptic effects.
+
+4. Sharing
+No information is shared with third parties.
+
+5. Contact
+Please use the developer contact shown on the app's Google Play page.
