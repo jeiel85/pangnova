@@ -1,6 +1,6 @@
 // Plays the real UI in Chrome: title -> stage 1 -> card -> pause -> result. Saves screenshots to .balance/.
 import { mkdirSync } from 'node:fs';
-import { withGame } from './browser.mjs';
+import { playStage, withGame } from './browser.mjs';
 
 mkdirSync('.balance', { recursive: true });
 await withGame({ width: 412, height: 915 }, async (page) => {
@@ -23,11 +23,12 @@ await withGame({ width: 412, height: 915 }, async (page) => {
   await page.mouse.up();
   await page.waitForTimeout(900);
   await shot('3-chain');
-  await page.evaluate(() => { __pn.sim.perks.radius = 8; __pn.sim.perks.bolt = 4; __pn.sim.perks.shard = 3; __pn.startStage(12); });
+  await page.evaluate(() => { Object.assign(__pn.sim.perks, { radius: 9, bolt: 5, shard: 4, linger: 4, tap: 2 }); __pn.startStage(12); });
   await page.waitForTimeout(900);
-  await page.mouse.click(206, 520);
-  await page.waitForTimeout(1100);
+  await playStage(page, '() => __pn.sim.chain > 30');
   await shot('4-big');
+  await playStage(page);
+  if (await page.evaluate(() => __pn.sim.phase === 'fail')) throw new Error('Stage 12 was lost');
   await page.waitForSelector('.card', { timeout: 20000 });
   await page.waitForTimeout(500);
   await shot('5-cards');

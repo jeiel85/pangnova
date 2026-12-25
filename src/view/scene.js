@@ -1,7 +1,7 @@
 // View: turns the simulation state and its events into sprites. Owns particles,
 // camera shake and floating words, none of which affect the rules.
 import { Batch, SHAPE } from './gl.js';
-import { COAL, GOLD, ICE, STEEL, THEME_LOOK, WHITE } from './themes.js';
+import { COAL, GOLD, ICE, STEEL, THEME_LOOK, WATER, WHITE } from './themes.js';
 
 const TAU = Math.PI * 2;
 const MAX_PARTS = 1500;
@@ -138,6 +138,30 @@ export class Scene {
       case 'zap':
         this.arcs.push({ ...e, life: 0.22 });
         break;
+      case 'splash':
+        this.burst(e.x, e.y, WATER, 22, 260, 6);
+        this.burst(e.x, e.y, ICE, 8, 200, 4);
+        this.ring(e.x, e.y, e.r, WATER, 0.6);
+        this.ring(e.x, e.y, e.r * 0.6, ICE, 0.45);
+        if (e.out) this.punch(0.15, 0);
+        break;
+      case 'crown':
+        for (const c of candy) this.burst(e.x, e.y, c, 9, 420, 7);
+        this.ring(e.x, e.y, 130, GOLD, 0.6);
+        this.word(e.x, e.y - 14, 7, 78, GOLD);
+        this.punch(0.35, 0.2);
+        break;
+      case 'clutch':
+        this.ring(e.x, e.y, 200, candy[2], 0.6);
+        this.punch(0.3, 0.2);
+        break;
+      case 'block':
+        this.burst(e.x, e.y, STEEL, 6, 220, 4);
+        break;
+      case 'rage':
+        for (let i = 1; i <= 3; i++) this.ring(e.x, e.y, 90 * i, candy[0], 0.35 + i * 0.12);
+        this.punch(0.7, 0.3);
+        break;
       case 'echo':
         this.ring(e.x, e.y, 80, ICE);
         break;
@@ -259,7 +283,33 @@ export class Scene {
     const y = Y(o.y);
     let r = o.r * S;
     let color = candy[o.color];
-    if (o.kind === 'gold') {
+    if (o.kind === 'water') {
+      // The only orb without a candy colour or eyes that look for trouble: read it as "keep away".
+      const w = r * 1.25;
+      B.add(SHAPE.disc, x, y, w * 1.22, w * 1.22, 0, WHITE, 1);
+      B.add(SHAPE.disc, x, y, w * 1.06, w * 1.06, 0, ink, 1);
+      B.add(SHAPE.orb, x, y, w * 0.98, w * 0.98, 0, WATER, 1, 1);
+      B.add(SHAPE.line, x, y, w * 0.55, w * 0.17, 0.785, WHITE, 1);
+      B.add(SHAPE.line, x, y, w * 0.55, w * 0.17, -0.785, WHITE, 1);
+      return;
+    }
+    if (o.kind === 'crown') {
+      color = GOLD;
+      r *= 1.35;
+      const beat = 1 + Math.sin(this.time * 7) * 0.08;
+      B.add(SHAPE.glow, x, y, r * 3.4, r * 3.4, 0, GOLD, 0.55, 0, 1);
+      B.add(SHAPE.burst, x, y, r * 1.6 * beat, r * 1.6 * beat, this.time * 1.2, candy[4], 1, 8, 0, 0.1);
+      for (const i of [-1, 0, 1]) {
+        const h = r * (i ? 0.55 : 0.75);
+        B.add(SHAPE.star, x + i * r * 0.62, y - r * (i ? 1.05 : 1.3), h * 1.25, h * 1.25, i * 0.35, ink, 1);
+        B.add(SHAPE.star, x + i * r * 0.62, y - r * (i ? 1.05 : 1.3), h, h, i * 0.35, GOLD, 1);
+      }
+    } else if (o.kind === 'split') {
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 1.6 + (i * TAU) / 3;
+        B.add(SHAPE.orb, x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.72, r * 0.72, 0, candy[(o.color + i) % 5], 1, 0.8);
+      }
+    } else if (o.kind === 'gold') {
       color = GOLD;
       B.add(SHAPE.star, x, y, r * 1.75, r * 1.75, this.time * 1.5 + o.color, ink, 1);
       B.add(SHAPE.star, x, y, r * 1.5, r * 1.5, this.time * 1.5 + o.color, GOLD, 1);
@@ -319,9 +369,28 @@ export class Scene {
     B.add(SHAPE.orb, x, y, r, r, 0, COAL, 1, 0.93);
     B.add(SHAPE.disc, x, y + r * 0.5, r * 0.34, r * 0.13 + b.hurt * r * 0.12, 0, ink, 1);
     this.eyes(x, y - r * 0.05, r, focus, X, Y, S, ink, 0.26, true);
+    // Shield: solid plates everywhere except the gap, which glows and points outward.
+    const plates = 40;
+    const plate = [];
+    for (let i = 0; i < plates; i++) {
+      const a = b.angle + ((i + 0.5) / plates) * TAU;
+      const off = Math.min(((i + 0.5) / plates) * TAU, TAU - ((i + 0.5) / plates) * TAU);
+      if (off <= b.gap / 2) continue;
+      const px = x + Math.cos(a) * r * 1.4;
+      const py = y + Math.sin(a) * r * 1.4;
+      B.add(SHAPE.disc, px, py, r * 0.19, r * 0.19, 0, ink, 1);
+      plate.push(px, py);
+    }
+    for (let i = 0; i < plate.length; i += 2) B.add(SHAPE.disc, plate[i], plate[i + 1], r * 0.125, r * 0.125, 0, STEEL, 1);
+    for (let i = 0; i < 3; i++) {
+      const d = r * (1.5 + ((this.time * 0.9 + i / 3) % 1) * 0.7);
+      const s = r * 0.16;
+      B.add(SHAPE.disc, x + Math.cos(b.angle) * d, y + Math.sin(b.angle) * d, s * 1.4, s * 1.4, 0, ink, 1);
+      B.add(SHAPE.disc, x + Math.cos(b.angle) * d, y + Math.sin(b.angle) * d, s, s, 0, candy[2], 1);
+    }
     const w = r * 1.05;
     const k = b.hp / b.maxHp;
-    const by = y - r * 1.62;
+    const by = Math.max(14 * S + this.view.y, y - r * 1.8);
     B.add(SHAPE.line, x, by, w * 1.12, 13 * S, 0, ink, 1);
     for (let i = 0; i < 24; i++) {
       if (i / 24 < k) B.add(SHAPE.disc, x - w + (i + 0.5) * (w / 12), by, 4 * S, 4 * S, 0, GOLD, 1);
@@ -346,16 +415,20 @@ export class Scene {
     }
   }
 
+  // Marks what this shot would touch first: water under the ring turns the ring blue.
   drawAim(aim, sim, X, Y, S) {
     const B = this.batch;
+    const world = sim.blastRadius() * 1.25;
+    const wet = sim.orbs.some((o) => o.kind === 'water' && Math.hypot(o.x - aim.x, o.y - aim.y) < world + o.r);
+    const mark = wet ? WATER : GOLD;
     const R = sim.blastRadius() * 1.25 * S;
     const x = X(aim.x);
     const y = Y(aim.y);
     B.add(SHAPE.disc, x, y, R, R, 0, WHITE, 0.16);
     for (let i = 0; i < 20; i++) {
       const a = this.time * 1.4 + (i / 20) * TAU;
-      B.add(SHAPE.disc, x + Math.cos(a) * R, y + Math.sin(a) * R, 3.4 * S, 3.4 * S, 0, GOLD, 1);
+      B.add(SHAPE.disc, x + Math.cos(a) * R, y + Math.sin(a) * R, 3.4 * S, 3.4 * S, 0, mark, 1);
     }
-    B.add(SHAPE.star, x, y, 11 * S, 11 * S, -this.time * 2, GOLD, 1);
+    B.add(SHAPE.star, x, y, 11 * S, 11 * S, -this.time * 2, mark, 1);
   }
 }

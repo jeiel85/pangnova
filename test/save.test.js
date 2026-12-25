@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buyLab, defaultSave, loadSave, parseSave, recordRun, writeSave } from '../src/game/save.js';
 import { STRINGS, detectLang, formatNumber } from '../src/i18n.js';
-import { LAB, PERKS, THEMES } from '../src/game/config.js';
+import { FUSIONS, LAB, PERKS, THEMES } from '../src/game/config.js';
 
 test('damaged saves fall back to defaults', () => {
   for (const bad of ['', '{', 'null', '3', '[]', '{"dust":-5,"lab":7,"sound":"x"}']) assert.deepEqual(parseSave(bad), defaultSave());
@@ -45,7 +45,7 @@ test('both languages cover the same strings', () => {
   const shape = (o) => Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.length : typeof v === 'object' ? shape(v) : typeof v]).sort();
   assert.deepEqual(shape(STRINGS.ko), shape(STRINGS.en));
   for (const s of Object.values(STRINGS)) {
-    assert.deepEqual(Object.keys(s.perk).sort(), Object.keys(PERKS).sort());
+    assert.deepEqual(Object.keys(s.perk).sort(), [...Object.keys(PERKS), ...Object.keys(FUSIONS)].sort());
     assert.deepEqual(Object.keys(s.themeName), THEMES.map((x) => x.id));
   }
   assert.equal(detectLang('ko-KR'), 'ko');

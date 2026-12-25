@@ -1,12 +1,20 @@
 // View: DOM side (HUD, overlays). Reports taps on `data-act` buttons to one callback.
 import { ICON } from './icons.js';
 import { THEME_LOOK } from './themes.js';
-import { LAB, THEMES } from '../game/config.js';
+import { FUSE_LEVEL, FUSIONS, LAB, THEMES } from '../game/config.js';
 import { formatNumber, getLang, list, t } from '../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const pips = (icon, on, total, color) =>
   Array.from({ length: Math.max(on, total) }, (_, i) => `<span class="${i < on ? '' : 'off'}" style="color:${color}">${ICON[icon]}</span>`).join('');
+
+// "Goes with X": shown until the fusion is owned, with the levels still missing.
+function recipe(id, sim) {
+  const hit = Object.entries(FUSIONS).find(([f, { of }]) => of.includes(id) && !sim.fusions.has(f));
+  if (!hit) return '';
+  const other = hit[1].of.find((p) => p !== id);
+  return `<i>${t('fuse', { name: list('perk')[other][0], a: Math.min(FUSE_LEVEL, sim.perks[other]), b: FUSE_LEVEL, to: list('perk')[hit[0]][0] })}</i>`;
+}
 
 export class Hud {
   constructor(onAction) {
@@ -35,10 +43,15 @@ export class Hud {
     });
     this.set('score', formatNumber(shownScore), (v) => { $('hScore').textContent = v; });
     this.set('hearts', sim.hearts, (v) => {
-      $('hHearts').innerHTML = v > 4 ? `${pips('heart', 1, 1, 'var(--coral)')}<b>${v}</b>` : pips('heart', v, 2, 'var(--coral)');
+      $('hHearts').innerHTML = v > 4 ? `${pips('heart', 1, 1, 'var(--coral)')}<b>${v}</b>` : pips('heart', v, 3, 'var(--coral)');
     });
-    const max = sim.value('tap');
-    this.set('taps', `${sim.taps}/${max}`, () => { $('hTaps').innerHTML = pips('tap', sim.taps, max, 'var(--lemon)'); });
+    const max = sim.hold;
+    this.set('taps', `${sim.taps}/${max}`, () => { $('hTaps').innerHTML = pips('bomb', sim.taps, max, 'var(--lemon)'); });
+    this.set('charge', sim.charge / sim.chargeNeed, (v) => { $('hCharge').style.transform = `scaleX(${v})`; });
+    this.set('mult', sim.mult, (v) => {
+      $('hMult').hidden = v < 2;
+      $('hMult').textContent = `×${v}`;
+    });
     const total = boss ? sim.spec.bossHp : sim.spec.target;
     const done = total - sim.remaining;
     this.set('fill', done / total, (v) => {
@@ -59,20 +72,25 @@ export class Hud {
     );
   }
 
-  comboOff() { this.el.combo.classList.remove('on'); }
-
-  cheer(level) {
-    const el = this.el.cheer;
-    el.textContent = list('cheers')[level];
-    el.classList.toggle('long', el.textContent.length > 7);
-    el.style.color = ['var(--mint)', 'var(--sky)', 'var(--lemon)', 'var(--coral)', 'var(--grape)', 'var(--lemon)'][level];
-    el.animate([
-      { opacity: 0, transform: 'scale(2.2) rotate(6deg)' },
-      { opacity: 1, transform: 'scale(1) rotate(-5deg)', offset: 0.16 },
-      { opacity: 1, transform: 'scale(1.06) rotate(-5deg)', offset: 0.75 },
-      { opacity: 0, transform: 'scale(1.2) rotate(-5deg)' },
-    ], { duration: 1000 });
+  // A bomb was earned: the counter jumps so it is noticed without looking away for long.
+  gain() {
+    $('hTaps').animate([{ transform: 'scale(1.7)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,1.6,.4,1)' });
   }
+
+  flash(text, color) {
+    const el = this.el.cheer;
+    el.textContent = text;
+    el.classList.toggle('long', text.length > 7);
+    el.style.color = color;
+    el.animate([
+      { opacity: 0, transform: 'scale(1.8)' },
+      { opacity: 1, transform: 'scale(1) rotate(-3deg)', offset: 0.2 },
+      { opacity: 1, transform: 'scale(1.04) rotate(-3deg)', offset: 0.7 },
+      { opacity: 0, transform: 'scale(1.1) rotate(-3deg)' },
+    ], { duration: 800 });
+  }
+
+  comboOff() { this.el.combo.classList.remove('on'); }
 
   hint(text) {
     this.el.hint.hidden = !text;
@@ -107,11 +125,14 @@ export class Hud {
       <div class="row"><button class="btn" data-act="lab">${t('lab')}</button><button class="btn" data-act="settings">${t('settings')}</button></div>`, false);
   }
 
-  pick(cards) {
+  pick(cards, sim) {
     this.show(`<h2>${t('pick')}</h2>${cards.map((c, i) => {
       const [name, desc] = list('perk')[c.id];
       const level = c.level ? t('levels', { a: c.level, b: c.level + c.levels }) : t('newCard');
-      return `<button class="card ${c.rarity}" data-act="card" data-arg="${i}"><span class="ico">${ICON[PERK_ICON[c.id]]}</span><b>${name}</b><em>${desc}</em><small>${t(c.rarity)} · ${c.id === 'heart' ? '+1' : level}</small></button>`;
+      const foot = c.rarity === 'fusion'
+        ? FUSIONS[c.id].of.map((p) => list('perk')[p][0]).join(' + ')
+        : `${c.id === 'heart' ? '+1' : level}${recipe(c.id, sim)}`;
+      return `<button class="card ${c.rarity}" data-act="card" data-arg="${i}"><span class="ico">${ICON[PERK_ICON[c.id]]}</span><b>${name}</b><em>${desc}</em><small>${t(c.rarity)} · ${foot}</small></button>`;
     }).join('')}`);
   }
 
@@ -166,4 +187,5 @@ export class Hud {
 const PERK_ICON = {
   radius: 'blast', linger: 'clock', bolt: 'bolt', shard: 'shard', gold: 'star', combo: 'combo',
   tap: 'tap', gravity: 'gravity', bomb: 'bomb', echo: 'echo', crowd: 'crowd', heart: 'heart',
+  storm: 'storm', meteor: 'meteor', hole: 'hole', jackpot: 'jackpot', relay: 'relay',
 };

@@ -1,2 +1,6 @@
-First release of Pangnova.
-One tap, and the whole screen goes off in a chain reaction.
+Tapping anywhere no longer works.
+- Chains charge bombs: throw the next one before the chain dies.
+- Orbs move as islands, rings, lanes and wheels.
+- New water, crown and cluster orbs.
+- Bosses carry a turning shield.
+- Raise two matching cards to open a fusion card.

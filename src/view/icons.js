@@ -22,6 +22,11 @@ export const ICON = {
   bomb: svg(`<circle cx="10" cy="14.500" r="8"/><path ${line} d="M15 9l3-3c1-1 2.500-1 3.500 0"/>`),
   echo: svg(`<g ${line}><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9.500"/></g>`),
   crowd: svg('<circle cx="7" cy="8" r="4"/><circle cx="17" cy="7" r="4.500"/><circle cx="12" cy="16.500" r="5"/><circle cx="4" cy="17" r="2.500"/><circle cx="20.500" cy="16" r="2.500"/>'),
+  storm: svg('<path d="M6 11a4.500 4.500 0 0 1 .8-8.900A5.500 5.500 0 0 1 17 3.500 4 4 0 0 1 18 11z"/><path d="m9 12-3 6h3l-1 5 5-7h-3l2-4zM17 12l-2 4h2l-.6 4 3.600-5.500h-2.300l1.300-2.500z"/>'),
+  meteor: svg(`<circle cx="8" cy="16" r="6"/><path ${line} d="M13 9l7-7M16.500 13 22 7.500M9 6.500 13 2.500"/>`),
+  hole: svg(`<circle cx="12" cy="12" r="4.500"/><ellipse ${line} cx="12" cy="12" rx="10.500" ry="4" transform="rotate(-25 12 12)"/>`),
+  jackpot: svg(`<path d="M2 8l5 3 5-8 5 8 5-3-2 11H4z"/><rect x="4" y="20" width="16" height="2.500" rx="1"/>`),
+  relay: svg(`<circle cx="5" cy="17" r="4"/><circle cx="19" cy="17" r="4"/><path ${line} d="M5 9c3-6 11-6 14 0M19 4v5h-5"/>`),
   heart: svg('<path d="M12 21.500C5 16 1.500 12.500 1.500 8A5.500 5.500 0 0 1 12 5.500 5.500 5.500 0 0 1 22.500 8c0 4.500-3.500 8-10.500 13.500z"/>'),
   pause: svg('<rect x="5" y="4" width="5" height="16" rx="1.500"/><rect x="14" y="4" width="5" height="16" rx="1.500"/>'),
 };

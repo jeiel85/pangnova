@@ -4,6 +4,7 @@ import '@fontsource/black-han-sans/korean-400.css';
 import { App as Native } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Sim } from './game/sim.js';
+import { CLUTCH, DEBUT } from './game/config.js';
 import { buyLab, loadSave, recordRun, writeSave } from './game/save.js';
 import { Scene } from './view/scene.js';
 import { Hud } from './view/hud.js';
@@ -15,7 +16,6 @@ import capacitorLicense from '@capacitor/core/LICENSE?raw';
 import privacyKo from '../docs/privacy.ko.txt?raw';
 import privacyEn from '../docs/privacy.en.txt?raw';
 
-const CHEERS = [12, 25, 45, 70, 110, 170];
 const canvas = document.getElementById('game');
 const save = loadSave(localStorage);
 setLang(save.lang ?? detectLang(navigator.language));
@@ -31,7 +31,7 @@ let aim = null;
 let shownScore = 0;
 let timeScale = 1;
 let slow = 0;
-let cheerLevel = 0;
+let lesson = 0; // how often this session explained live bombs
 let timers = [];
 let seedCounter = 0;
 
@@ -106,7 +106,6 @@ function startStage(n) {
   timers = [];
   aim = null;
   slow = 0;
-  cheerLevel = 0;
   const f = field();
   sim.setAspect(f.w / f.h);
   sim.startStage(n);
@@ -115,8 +114,10 @@ function startStage(n) {
   hud.hide();
   hud.comboOff();
   const boss = sim.spec.boss;
-  hud.banner(boss ? t('boss') : `${t('stage')} ${n}`, boss ? t('bossGoal') : t('goal', { n: sim.spec.target }), boss);
-  after(0.8, () => hud.banner(null));
+  const debut = Object.keys(DEBUT).find((k) => DEBUT[k] === n);
+  const goal = boss ? t('bossGoal') : t('goal', { n: sim.spec.target });
+  hud.banner(boss ? t('boss') : `${t('stage')} ${n}`, debut ? list('debut')[debut] : goal, boss);
+  after(debut || boss ? 1.6 : 0.8, () => hud.banner(null));
   hud.hint(save.runs < 2 && n < 3 ? t('hint') : null);
 }
 
@@ -208,16 +209,40 @@ function handle(e) {
       audio.pop(e.chain, e.kind);
       buzz('light');
       hud.combo(e.chain);
-      if (cheerLevel < CHEERS.length && e.chain >= CHEERS[cheerLevel]) hud.cheer(cheerLevel++);
       break;
     case 'crack': audio.crack(); break;
+    case 'block': audio.block(); break;
+    case 'bomb':
+      audio.bomb();
+      hud.gain();
+      if (save.runs < 3 && lesson < 4) { lesson += 1; hud.hint(t('live')); }
+      break;
+    case 'splash': audio.splash(); buzz('medium'); break;
+    case 'crown':
+      audio.crown();
+      buzz('heavy');
+      hud.flash(t('crown', { n: e.mult }), 'var(--lemon)');
+      break;
+    case 'clutch':
+      audio.goal();
+      buzz('heavy');
+      hud.flash(t('clutch'), 'var(--mint)');
+      break;
+    case 'rage':
+      audio.boom(1);
+      buzz('heavy');
+      hud.flash(t('rage'), 'var(--coral)');
+      break;
     case 'bossDead': audio.boom(1); buzz('heavy'); break;
     case 'goal':
       audio.goal();
       buzz('success');
       slow = 0.45;
       break;
-    case 'reload': hud.hint(t('again')); break;
+    case 'reload':
+      hud.comboOff();
+      hud.hint(t('again'));
+      break;
     case 'clear':
       audio.clear();
       hud.comboOff();
@@ -226,7 +251,7 @@ function handle(e) {
         hud.banner(null);
         mode = 'pick';
         cards = sim.offer();
-        hud.pick(cards);
+        hud.pick(cards, sim);
       });
       break;
     case 'fail': {
@@ -242,9 +267,11 @@ function handle(e) {
   }
 }
 
-// The last blast with only a few orbs missing plays in slow motion.
+// Slow motion while a chain hangs by a thread: either a bomb can still save it, or
+// only a few orbs are missing.
 function suspense() {
-  if (mode !== 'play' || sim.phase !== 'chain' || sim.goalMet || sim.taps > 0) return false;
+  if (mode !== 'play' || sim.phase !== 'chain' || sim.goalMet) return false;
+  if (sim.taps > 0) return sim.chain >= CLUTCH.chain && sim.chainLeft < CLUTCH.left;
   return sim.popped > 0 && sim.remaining <= 3 && sim.blasts.length <= 2 && !sim.zaps.length;
 }
 

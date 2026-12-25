@@ -14,4 +14,5 @@ export const GOLD = rgb('#ffd21f');
 export const WHITE = [1, 1, 1];
 export const STEEL = rgb('#aab4c8');
 export const COAL = rgb('#3a3350');
+export const WATER = rgb('#2f6bff');
 export const ICE = rgb('#bff3ff');

@@ -117,6 +117,20 @@ export class Audio {
 
   goal() { this.boom(0.8); this.arp([12, 16, 19, 24, 28, 31], 0.055); }
 
+  // Rising two-note call: a new bomb is ready.
+  bomb() { this.arp([19, 26], 0.06, 'square', 0.16); }
+
+  splash() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.hiss(this.fx, 'bandpass', 1100, t, 0.3, 0.7);
+    this.tone(this.fx, 'sine', 620, 140, t, 0.24, 0.4);
+  }
+
+  block() { if (this.ready) this.tone(this.fx, 'square', 1250, 900, this.ctx.currentTime, 0.06, 0.1); }
+
+  crown() { this.arp([12, 16, 19, 24, 31], 0.045, 'square', 0.14); }
+
   clear() { this.arp([12, 19, 24, 28, 31, 36], 0.075, 'triangle', 0.3); }
 
   fail() { this.arp([7, 4, 0, -5], 0.13, 'triangle', 0.35); }
