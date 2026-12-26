@@ -22,17 +22,17 @@ const hero = `${burst(0, 0, 100, LEMON)}${orb(0, 0, 42, CORAL, 6, -8)}`;
 const bg = (w, h, step) => `<rect width="${w}" height="${h}" fill="#241250"/>${dots(w, h, step, '#4a2f9e')}`;
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 const title = (word, size, family) => `<text x="0" y="0" font-family="${family}" font-size="${size}" fill="${LEMON}" stroke="#140a24" stroke-width="${size * 0.16}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${word}</text>`;
-const feature = (word, sub, size, family) => svg(1024, 500, `${bg(1024, 500, 34)}
+const feature = (word, sub, size, family, subSize = 46, subX = 512) => svg(1024, 500, `${bg(1024, 500, 34)}
   ${burst(70, 90, 130, '#29b8ff', 0.2)}${burst(960, 420, 170, CORAL, 0.1)}${burst(930, 70, 120, '#2fd98a')}${burst(90, 430, 150, '#ff8a1f', 0.3)}${burst(250, 480, 100, '#b46bff')}${burst(760, 30, 80, '#ff8a1f')}
   ${orb(215, 118, 34, CORAL, -4, 12)}${orb(812, 385, 38, '#2fd98a', 12, 4)}${orb(842, 180, 28, '#29b8ff', 8, -10)}${orb(166, 300, 30, '#b46bff', -10, 8)}
   <g transform="translate(512 292) rotate(-5)">${title(word, size, family)}</g>
-  <text x="512" y="408" font-family="${family},Blatin" font-size="46" fill="#fffaf0" stroke="#140a24" stroke-width="10" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${sub}</text>`);
+  <text x="${subX}" y="408" font-family="${family},Blatin" font-size="${subSize}" fill="#fffaf0" stroke="#140a24" stroke-width="10" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${sub}</text>`);
 
 const res = 'android/app/src/main/res';
 const jobs = [
   ['store/icon-512.png', 512, 512, svg(512, 512, `${bg(512, 512, 44)}<g transform="translate(256 256) scale(2.15)">${hero}</g>`)],
-  ['store/feature-ko.png', 1024, 500, feature('팡노바', '딱 한 방. 전부 터집니다.', 230, 'Bkorean')],
-  ['store/feature-en.png', 1024, 500, feature('PANGNOVA', 'One tap. Everything pops.', 150, 'Blatin')],
+  ['store/feature-ko.png', 1024, 500, feature('팡노바', '터뜨리고, 이어서, 싹쓸이', 230, 'Bkorean')],
+  ['store/feature-en.png', 1024, 500, feature('PANGNOVA', 'Blast. Keep it alive. Clear it all.', 150, 'Blatin', 34, 485)],
 ];
 // Adaptive layers are 108dp with the visible safe zone in the middle 66dp.
 for (const [d, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
