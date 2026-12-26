@@ -31,8 +31,8 @@ const feature = (word, sub, size, family, subSize = 46, subX = 512) => svg(1024,
 const res = 'android/app/src/main/res';
 const jobs = [
   ['store/icon-512.png', 512, 512, svg(512, 512, `${bg(512, 512, 44)}<g transform="translate(256 256) scale(2.15)">${hero}</g>`)],
-  ['store/feature-ko.png', 1024, 500, feature('팡노바', '터뜨리고, 이어서, 싹쓸이', 230, 'Bkorean')],
-  ['store/feature-en.png', 1024, 500, feature('PANGNOVA', 'Blast. Keep it alive. Clear it all.', 150, 'Blatin', 34, 485)],
+  ['store/feature-ko.png', 1024, 500, feature('팡노바', '모인 곳을 노려 펑펑', 230, 'Bkorean')],
+  ['store/feature-en.png', 1024, 500, feature('PANGNOVA', 'Find the crowd. Blast it.', 150, 'Blatin', 34, 485)],
 ];
 // Adaptive layers are 108dp with the visible safe zone in the middle 66dp.
 for (const [d, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
