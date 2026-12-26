@@ -3,8 +3,11 @@
 import { Batch, SHAPE } from './gl.js';
 import { COAL, GOLD, ICE, STEEL, THEME_LOOK, WATER, WHITE } from './themes.js';
 
+import { SPAWN } from '../game/config.js';
+
 const TAU = Math.PI * 2;
 const MAX_PARTS = 1500;
+const BIRTH = SPAWN.rest;
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Scene {
@@ -110,7 +113,7 @@ export class Scene {
         this.ring(e.x, e.y, 150, WHITE, 0.5);
         this.burst(e.x, e.y, GOLD, 26, 330, 6);
         this.word(e.x, e.y - 20, 0, 58, GOLD);
-        this.punch(0.35, 0.25);
+        this.punch(sim.fever > 0 ? 0.18 : 0.3, sim.fever > 0 ? 0 : 0.18);
         break;
       case 'pop': {
         const color = e.kind === 'gold' ? GOLD : candy[e.color];
@@ -119,6 +122,12 @@ export class Scene {
         if (e.kind === 'gold') {
           this.burst(e.x, e.y, GOLD, 12, 330, 8);
           this.ring(e.x, e.y, 90, GOLD);
+        }
+        if (e.kind === 'giant') {
+          for (const c of candy) this.burst(e.x, e.y, c, 26, 520, 10);
+          for (let i = 1; i <= 3; i++) this.ring(e.x, e.y, 120 * i, candy[i], 0.4 + i * 0.1);
+          this.word(e.x, e.y, 5, 110, GOLD);
+          this.punch(0.9, 0.4);
         }
         if (e.kind === 'bomb') {
           this.ring(e.x, e.y, 190, candy[1], 0.55);
@@ -133,7 +142,8 @@ export class Scene {
         break;
       }
       case 'crack':
-        this.burst(e.x, e.y, STEEL, 5, 160, 4);
+        this.burst(e.x, e.y, e.giant ? GOLD : STEEL, e.giant ? 14 : 5, e.giant ? 320 : 160, e.giant ? 7 : 4);
+        if (e.giant) this.punch(0.2, 0);
         break;
       case 'zap':
         this.arcs.push({ ...e, life: 0.22 });
@@ -151,9 +161,10 @@ export class Scene {
         this.word(e.x, e.y - 14, 7, 78, GOLD);
         this.punch(0.35, 0.2);
         break;
-      case 'clutch':
-        this.ring(e.x, e.y, 200, candy[2], 0.6);
-        this.punch(0.3, 0.2);
+      case 'fever':
+        for (let i = 0; i < 5; i++) this.ring(sim.w / 2, sim.h / 2, 120 * (i + 1), candy[i], 0.45 + i * 0.1);
+        for (const c of candy) this.burst(sim.w / 2, sim.h / 2, c, 22, 620, 9);
+        this.punch(0.8, 0.4);
         break;
       case 'block':
         this.burst(e.x, e.y, STEEL, 6, 220, 4);
@@ -192,7 +203,7 @@ export class Scene {
     this.shake = Math.max(0, this.shake - dt * 2.6);
     this.flash = Math.max(0, this.flash - dt * 2.4);
     this.flashGate -= dt;
-    this.heat = Math.max(0, this.heat - dt * 0.35);
+    this.heat = this.fever ? 1 : Math.max(0, this.heat - dt * 0.35);
     const drag = Math.exp(-2.6 * dt);
     for (const p of this.parts) {
       p.life -= dt;
@@ -209,8 +220,9 @@ export class Scene {
     }
   }
 
-  render(sim, aim) {
+  render(sim) {
     if (this.batch.lost) return;
+    this.fever = Boolean(sim?.fever > 0);
     const { batch: B, look, view } = this;
     const { scale: S } = view;
     const wob = this.shake * this.shake * 16 * view.dpr;
@@ -232,7 +244,7 @@ export class Scene {
 
     for (const b of blasts) this.drawBlast(b, X, Y, S);
     if (sim) {
-      const focus = aim ?? this.nearestThreat(sim);
+      const focus = this.nearestThreat(sim);
       for (const o of sim.orbs) this.drawOrb(o, X, Y, S, focus);
       if (sim.boss) this.drawBoss(sim.boss, X, Y, S, focus);
       for (const s of sim.shards) {
@@ -258,7 +270,6 @@ export class Scene {
       const r = w.size * pop * S;
       B.add(SHAPE.glyph, X(w.x), Y(w.y - age * 40), r, r, w.rot, w.color, Math.min(1, w.life * 5), 0, 0, w.index);
     }
-    if (aim && sim) this.drawAim(aim, sim, X, Y, S);
     if (this.flash > 0) {
       const { width: W, height: H } = this.canvas;
       B.add(SHAPE.disc, W / 2, H / 2, W + H, W + H, 0, WHITE, this.flash);
@@ -281,7 +292,11 @@ export class Scene {
     const { ink, candy } = this.look;
     const x = X(o.x);
     const y = Y(o.y);
-    let r = o.r * S;
+    if (o.birth > BIRTH) return;
+    // New orbs swell past their size and settle.
+    const age = 1 - Math.max(0, o.birth) / BIRTH;
+    let r = o.r * S * (age < 1 ? Math.sin(age * 2.2) * 1.24 : 1);
+    if (r <= 0) return;
     let color = candy[o.color];
     if (o.kind === 'water') {
       // The only orb without a candy colour or eyes that look for trouble: read it as "keep away".
@@ -303,6 +318,15 @@ export class Scene {
         const h = r * (i ? 0.55 : 0.75);
         B.add(SHAPE.star, x + i * r * 0.62, y - r * (i ? 1.05 : 1.3), h * 1.25, h * 1.25, i * 0.35, ink, 1);
         B.add(SHAPE.star, x + i * r * 0.62, y - r * (i ? 1.05 : 1.3), h, h, i * 0.35, GOLD, 1);
+      }
+    } else if (o.kind === 'giant') {
+      const hurt = Math.max(0, o.cool) * 1.6;
+      r *= 1 + hurt + Math.sin(this.time * 5) * 0.03;
+      B.add(SHAPE.burst, x, y, r * 1.32, r * 1.32, this.time * 0.8, hurt ? WHITE : GOLD, 1, 12, 0, 0.06);
+      for (let i = 0; i < o.hp; i++) {
+        const a = -Math.PI / 2 + (i / o.maxHp) * TAU;
+        B.add(SHAPE.disc, x + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 1.5, 6 * S, 6 * S, 0, ink, 1);
+        B.add(SHAPE.disc, x + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 1.5, 4 * S, 4 * S, 0, WHITE, 1);
       }
     } else if (o.kind === 'split') {
       for (let i = 0; i < 3; i++) {
@@ -413,22 +437,5 @@ export class Scene {
       px = qx;
       py = qy;
     }
-  }
-
-  // Marks what this shot would touch first: water under the ring turns the ring blue.
-  drawAim(aim, sim, X, Y, S) {
-    const B = this.batch;
-    const world = sim.blastRadius() * 1.25;
-    const wet = sim.orbs.some((o) => o.kind === 'water' && Math.hypot(o.x - aim.x, o.y - aim.y) < world + o.r);
-    const mark = wet ? WATER : GOLD;
-    const R = sim.blastRadius() * 1.25 * S;
-    const x = X(aim.x);
-    const y = Y(aim.y);
-    B.add(SHAPE.disc, x, y, R, R, 0, WHITE, 0.16);
-    for (let i = 0; i < 20; i++) {
-      const a = this.time * 1.4 + (i / 20) * TAU;
-      B.add(SHAPE.disc, x + Math.cos(a) * R, y + Math.sin(a) * R, 3.4 * S, 3.4 * S, 0, mark, 1);
-    }
-    B.add(SHAPE.star, x, y, 11 * S, 11 * S, -this.time * 2, mark, 1);
   }
 }

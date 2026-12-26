@@ -4,7 +4,7 @@ import '@fontsource/black-han-sans/korean-400.css';
 import { App as Native } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Sim } from './game/sim.js';
-import { CLUTCH, DEBUT } from './game/config.js';
+import { DEBUT } from './game/config.js';
 import { buyLab, loadSave, recordRun, writeSave } from './game/save.js';
 import { Scene } from './view/scene.js';
 import { Hud } from './view/hud.js';
@@ -27,11 +27,11 @@ let scene;
 let sim = null;
 let mode = 'title'; // title | play | pick | over | menu | pause
 let cards = [];
-let aim = null;
+const held = new Map(); // fingers on the field, by pointer id
 let shownScore = 0;
 let timeScale = 1;
 let slow = 0;
-let lesson = 0; // how often this session explained live bombs
+let lastSecond = 0;
 let timers = [];
 let seedCounter = 0;
 
@@ -43,7 +43,7 @@ function field() {
   const u = Math.min(window.innerWidth * 0.01, window.innerHeight * 0.0062);
   const css = getComputedStyle(document.getElementById('hud'));
   const top = parseFloat(css.paddingTop) || 0;
-  const y = mode === 'title' ? 0 : top + u * 23;
+  const y = mode === 'title' ? 0 : top + u * 30;
   return { x: 0, y, w: window.innerWidth, h: window.innerHeight - y };
 }
 
@@ -74,9 +74,10 @@ function startAttract() {
 }
 
 function attractTap() {
-  after(1.4, () => {
-    if (sim.phase === 'aim') sim.tap(sim.w * (0.3 + Math.random() * 0.4), sim.h * (0.35 + Math.random() * 0.3));
-    after(6, startAttract);
+  after(0.8, () => {
+    if (sim.phase === 'clear' || sim.phase === 'fail') { startAttract(); return; }
+    sim.tap(sim.w * Math.random(), sim.h * (0.25 + Math.random() * 0.6));
+    attractTap();
   });
 }
 
@@ -104,7 +105,6 @@ function startRun() {
 function startStage(n) {
   mode = 'play';
   timers = [];
-  aim = null;
   slow = 0;
   const f = field();
   sim.setAspect(f.w / f.h);
@@ -115,16 +115,15 @@ function startStage(n) {
   hud.comboOff();
   const boss = sim.spec.boss;
   const debut = Object.keys(DEBUT).find((k) => DEBUT[k] === n);
-  const goal = boss ? t('bossGoal') : t('goal', { n: sim.spec.target });
+  const goal = boss ? t('bossGoal') : t('goal', { n: sim.spec.target, s: sim.spec.time });
   hud.banner(boss ? t('boss') : `${t('stage')} ${n}`, debut ? list('debut')[debut] : goal, boss);
   after(debut || boss ? 1.6 : 0.8, () => hud.banner(null));
-  hud.hint(save.runs < 2 && n < 3 ? t('hint') : null);
+  hud.hint(save.runs < 2 && n < 4 ? t(n === 1 ? 'hint' : 'feverHint') : null);
 }
 
 function endRun() {
   mode = 'over';
   timers = [];
-  aim = null;
   const result = recordRun(save, sim);
   persist();
   hud.banner(null);
@@ -190,7 +189,7 @@ function act(name, arg) {
 function pause() {
   if (mode !== 'play') return;
   mode = 'pause';
-  aim = null;
+  held.clear();
   hud.pause(save);
 }
 
@@ -201,8 +200,8 @@ function handle(e) {
     case 'tap':
       audio.boom(0.7);
       buzz('heavy');
-      hud.hint(null);
       hud.banner(null);
+      after(1.2, () => hud.hint(null));
       break;
     case 'pop':
     case 'bossHit':
@@ -210,23 +209,30 @@ function handle(e) {
       buzz('light');
       hud.combo(e.chain);
       break;
-    case 'crack': audio.crack(); break;
+    case 'crack':
+      audio.crack();
+      if (e.giant) buzz('medium');
+      break;
     case 'block': audio.block(); break;
     case 'bomb':
-      audio.bomb();
-      hud.gain();
-      if (save.runs < 3 && lesson < 4) { lesson += 1; hud.hint(t('live')); }
+      if (e.taps === 1) audio.reload();
+      break;
+    case 'fever':
+      audio.fever();
+      buzz('success');
+      slow = 0.3;
+      hud.flash(t('feverOn'), 'var(--lemon)');
+      break;
+    case 'surprise':
+      audio.surprise();
+      buzz('medium');
+      hud.flash(list('surprise')[e.kind], 'var(--sky)');
       break;
     case 'splash': audio.splash(); buzz('medium'); break;
     case 'crown':
       audio.crown();
       buzz('heavy');
       hud.flash(t('crown', { n: e.mult }), 'var(--lemon)');
-      break;
-    case 'clutch':
-      audio.goal();
-      buzz('heavy');
-      hud.flash(t('clutch'), 'var(--mint)');
       break;
     case 'rage':
       audio.boom(1);
@@ -239,10 +245,7 @@ function handle(e) {
       buzz('success');
       slow = 0.45;
       break;
-    case 'reload':
-      hud.comboOff();
-      hud.hint(t('again'));
-      break;
+    case 'comboOff': hud.comboOff(); break;
     case 'clear':
       audio.clear();
       hud.comboOff();
@@ -267,12 +270,9 @@ function handle(e) {
   }
 }
 
-// Slow motion while a chain hangs by a thread: either a bomb can still save it, or
-// only a few orbs are missing.
+// Time is up but the last blasts may still reach the goal: play that in slow motion.
 function suspense() {
-  if (mode !== 'play' || sim.phase !== 'chain' || sim.goalMet) return false;
-  if (sim.taps > 0) return sim.chain >= CLUTCH.chain && sim.chainLeft < CLUTCH.left;
-  return sim.popped > 0 && sim.remaining <= 3 && sim.blasts.length <= 2 && !sim.zaps.length;
+  return mode === 'play' && sim.phase === 'play' && sim.time <= 0 && sim.fever <= 0 && !sim.goalMet && sim.remaining <= 8;
 }
 
 let prev = performance.now();
@@ -282,11 +282,14 @@ function frame(now) {
   prev = now;
   audio.heat = scene.heat;
   audio.tick();
-  if (mode === 'pause') { scene.render(sim, null); return; }
+  if (mode === 'pause') { scene.render(sim); return; }
   slow = Math.max(0, slow - real);
   const wanted = slow > 0 ? 0.25 : suspense() ? 0.45 : 1;
   timeScale += (wanted - timeScale) * Math.min(1, real * 14);
   const dt = real * timeScale;
+  audio.fast = mode === 'play' && sim.fever > 0;
+  // During a fever a finger that stays down keeps throwing.
+  if (mode === 'play' && sim.fever > 0) for (const p of held.values()) sim.tap(p.x, p.y);
   const steps = Math.max(1, Math.ceil(dt * 90));
   for (let i = 0; i < steps; i++) sim.step(dt / steps);
   const events = sim.events;
@@ -300,27 +303,25 @@ function frame(now) {
     shownScore += (sim.score - shownScore) * Math.min(1, real * 12);
     if (sim.score - shownScore < 1) shownScore = sim.score;
     hud.update(sim, shownScore);
+    const second = sim.phase === 'play' && sim.started && sim.fever <= 0 ? Math.ceil(sim.time) : 0;
+    if (second !== lastSecond && second > 0 && second <= 3) audio.second();
+    lastSecond = second;
   }
-  scene.render(sim, mode === 'play' && sim.phase !== 'clear' ? aim : null);
+  scene.render(sim);
 }
 
-const canAim = () => mode === 'play' && sim.taps > 0 && (sim.phase === 'aim' || sim.phase === 'chain');
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (!canAim() || aim) return;
+  if (mode !== 'play' || sim.phase !== 'play') return;
   canvas.setPointerCapture(e.pointerId);
-  aim = { ...scene.toWorld(e.clientX, e.clientY), id: e.pointerId };
+  const p = scene.toWorld(e.clientX, e.clientY);
+  held.set(e.pointerId, p);
+  if (!sim.tap(p.x, p.y) && sim.fever <= 0 && sim.time > 0) { audio.block(); hud.empty(); }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (aim?.id === e.pointerId) Object.assign(aim, scene.toWorld(e.clientX, e.clientY));
+  if (held.has(e.pointerId)) held.set(e.pointerId, scene.toWorld(e.clientX, e.clientY));
 });
-canvas.addEventListener('pointerup', (e) => {
-  if (aim?.id !== e.pointerId) return;
-  const p = aim;
-  aim = null;
-  if (canAim()) sim.tap(p.x, p.y);
-});
-canvas.addEventListener('pointercancel', () => { aim = null; });
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => held.delete(e.pointerId));
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('resize', layout);
 document.addEventListener('visibilitychange', () => {

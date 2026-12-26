@@ -2,10 +2,9 @@
 // public arrays and drain `events` once per frame.
 import { createRng } from './rng.js';
 import {
-  BLAST, CHARGE, CLUTCH, FUSE_LEVEL, FUSIONS, LAB, ORB_R, PERKS, RARITIES, SINGLE_LEVEL,
-  WATER_REACH, WORLD_AREA, stageSpec,
+  AMMO, BLAST, COMBO_TIME, FEVER, FUSE_LEVEL, FUSIONS, LAB, ORB_R, PERKS, RARITIES, SINGLE_LEVEL,
+  SPAWN, SURPRISE, WATER_REACH, WORLD_AREA, stageSpec,
 } from './config.js';
-import { arrange, stepGroups } from './formation.js';
 
 const TAU = Math.PI * 2;
 const ZAP_RANGE = 170;
@@ -13,7 +12,10 @@ const ZAP_DELAY = 0.07;
 const SHARD_SPEED = 330;
 const SHARD_LIFE = 0.5;
 const ARMOR_COOLDOWN = 0.3;
+const GIANT_COOLDOWN = 0.16;
 const BOSS_COOLDOWN = 0.12;
+
+const next = (from) => ({ link: from.link + 1, shot: from.shot });
 
 export function worldSize(aspect) {
   const a = Math.min(2.4, Math.max(0.38, aspect));
@@ -36,6 +38,8 @@ export class Sim {
     this.stage = 0;
     this.events = [];
     this.phase = 'idle';
+    this.feverGap = 0;
+    this.charge = 0; // fever gauge; carried from stage to stage
     this.clearStage();
     for (let i = 0; i < LAB.head.value(this.lab.head); i++) {
       this.applyPerk(this.offer()[0].id, 1);
@@ -50,9 +54,7 @@ export class Sim {
 
   clearStage() {
     this.orbs = [];
-    this.groups = [];
-    this.charge = 0;
-    this.earned = 0; // bombs charged in this stage
+    this.fever = 0;
     this.mult = 1;
     this.blasts = [];
     this.shards = [];
@@ -60,6 +62,12 @@ export class Sim {
     this.boss = null;
     this.popped = 0;
     this.chain = 0;
+    this.comboT = 0;
+    this.time = 0;
+    this.started = false; // the clock waits for the first bomb
+    this.reload = 0;
+    this.spawnT = 0;
+    this.surprise = null;
     this.finaleT = 0;
     this.finaleGap = 0;
   }
@@ -73,9 +81,8 @@ export class Sim {
     this.stage = n;
     const spec = stageSpec(n);
     this.spec = spec;
-    this.taps = this.value('tap');
-    // Extra orbs from the crowd card do not raise the target.
-    const count = Math.round(spec.count * this.value('crowd'));
+    this.time = spec.time;
+    this.taps = this.hold;
     if (spec.boss) {
       this.boss = {
         x: this.w / 2, y: this.h / 2, r: Math.min(58, 40 + n), hp: spec.bossHp,
@@ -83,17 +90,20 @@ export class Sim {
         gap: spec.shieldGap, angle: this.rng() * TAU, spin: 0.55 + Math.min(0.5, n * 0.015), rage: 0,
       };
     }
-    for (let i = 0; i < count; i++) this.orbs.push(this.makeOrb(spec));
+    for (let i = 0; i < this.crowd; i++) this.orbs.push(this.makeOrb(spec));
     for (let i = 0; i < spec.waters; i++) this.orbs.push(this.makeOrb(spec, 'water'));
-    this.groups = arrange(spec.layout, this.orbs, this);
-    // Crowns roam freely across every formation.
-    for (let i = 0; i < spec.crowns; i++) {
-      const crown = this.makeOrb(spec, 'crown');
-      crown.vx *= 1.8;
-      crown.vy *= 1.8;
-      this.orbs.push(crown);
+    for (let i = 0; i < spec.crowns; i++) this.orbs.push(this.makeOrb(spec, 'crown'));
+    // They pop up all over the field in random order rather than all at once.
+    for (const o of this.orbs) o.birth = this.rng() * SPAWN.intro;
+    if (n >= SURPRISE.from && this.rng() < SURPRISE.chance) {
+      this.surprise = { kind: SURPRISE.kinds[Math.floor(this.rng() * SURPRISE.kinds.length)], at: spec.time * (0.3 + this.rng() * 0.5) };
     }
-    this.phase = 'aim';
+    this.phase = 'play';
+  }
+
+  // Extra orbs from the crowd card do not raise the target.
+  get crowd() {
+    return Math.round(this.spec.count * this.value('crowd') * (this.fever > 0 ? FEVER.crowd : 1));
   }
 
   makeOrb(spec, forced) {
@@ -110,7 +120,8 @@ export class Sim {
     }
     const armored = kind === 'normal' && rng() < spec.armored;
     const angle = rng() * TAU;
-    const speed = spec.speed * (0.6 + rng() * 0.8);
+    // Some dawdle, a few dash: evenly paced orbs look mechanical.
+    const speed = spec.speed * (0.35 + rng() ** 2 * 2.1);
     return {
       x: ORB_R + rng() * (this.w - ORB_R * 2),
       y: ORB_R + rng() * (this.h - ORB_R * 2),
@@ -123,7 +134,8 @@ export class Sim {
       color: Math.floor(rng() * 5),
       cool: 0,
       dead: false,
-      group: null,
+      birth: 0,
+      turn: 0,
     };
   }
 
@@ -136,33 +148,20 @@ export class Sim {
     return this.spec.boss ? !this.boss : this.popped >= this.spec.target;
   }
 
-  get hold() { return CHARGE.hold + this.value('tap') - 1; }
+  get hold() { return AMMO.hold + this.value('tap'); }
 
-  get chargeNeed() {
-    return Math.max(4, Math.round(this.spec.charge * (CHARGE.dearer + this.stage * CHARGE.perStageDearer) ** this.earned * (this.fusions.has('relay') ? FUSIONS.relay.charge : 1)));
-  }
+  get reloadTime() { return AMMO.reload * (this.fusions.has('relay') ? FUSIONS.relay.reload : 1); }
+
+  get chargeNeed() { return Math.min(FEVER.max, FEVER.need + this.stage * FEVER.perStage); }
 
   addCharge(n) {
-    if (this.phase !== 'chain') return;
+    if (this.phase !== 'play' || this.fever > 0) return;
     this.charge += n;
-    while (this.charge >= this.chargeNeed) {
-      if (this.taps >= this.hold) { this.charge = this.chargeNeed - 1; return; }
-      this.charge -= this.chargeNeed;
-      this.earned += 1;
-      this.gainBomb();
-    }
-  }
-
-  gainBomb(x, y) {
-    if (this.taps >= this.hold) return;
-    this.taps += 1;
-    this.events.push({ type: 'bomb', taps: this.taps, x, y });
-  }
-
-  // Seconds until the last thing that can still spread the chain is gone.
-  get chainLeft() {
-    if (this.shards.length || this.zaps.length) return 1;
-    return this.blasts.reduce((m, b) => Math.max(m, BLAST.grow + b.hold - b.t), 0);
+    if (this.charge < this.chargeNeed) return;
+    this.charge = 0;
+    this.fever = FEVER.time;
+    this.taps = this.hold;
+    this.events.push({ type: 'fever' });
   }
 
   blastRadius() {
@@ -170,25 +169,33 @@ export class Sim {
   }
 
   tap(x, y) {
-    if (this.taps <= 0 || (this.phase !== 'aim' && this.phase !== 'chain')) return false;
-    const clutch = this.phase === 'chain' && this.chain >= CLUTCH.chain && this.chainLeft < CLUTCH.left;
-    this.taps -= 1;
-    this.phase = 'chain';
+    if (this.phase !== 'play' || this.time <= 0) return false;
+    if (this.fever > 0) {
+      if (this.feverGap > 0) return false;
+      this.feverGap = FEVER.gap;
+    } else {
+      if (this.taps <= 0) return false;
+      this.taps -= 1;
+    }
+    this.started = true;
     const cx = Math.min(this.w, Math.max(0, x));
     const cy = Math.min(this.h, Math.max(0, y));
-    this.addBlast(cx, cy, 1.25, 0, true);
+    const from = { link: 0, shot: { kills: 0 } };
+    this.addBlast(cx, cy, 1.25, 0, true, from);
     if (this.fusions.has('hole')) this.blasts.at(-1).hole = true;
     this.events.push({ type: 'tap', x: cx, y: cy });
-    if (clutch) this.events.push({ type: 'clutch', x: cx, y: cy, gain: this.addScore(8) });
-    if (this.fusions.has('meteor')) this.shatter({ x: cx, y: cy, color: 0 }, FUSIONS.meteor.shards);
+    if (this.fusions.has('meteor')) this.shatter({ x: cx, y: cy, color: 0 }, FUSIONS.meteor.shards, next(from));
     return true;
   }
 
-  addBlast(x, y, scale, color, echo) {
+  // `from.link` counts the pops between this blast and the bomb that began it; `from.shot`
+  // is shared by everything that bomb set off.
+  addBlast(x, y, scale, color, echo, from) {
     this.blasts.push({
-      x, y, color, t: 0, r: 0, R: this.blastRadius() * scale,
+      x, y, color, t: 0, r: 0, from,
+      R: this.blastRadius() * scale * (this.fever > 0 ? FEVER.scale : BLAST.fade ** from.link),
       hold: BLAST.hold * this.value('linger'),
-      echo: echo && this.rng() < this.value('echo'),
+      echo: echo && this.rng() < this.value('echo') * (this.fever > 0 ? 1 : BLAST.fade ** from.link),
       touched: false,
       hole: false,
       spin: this.rng() * TAU,
@@ -197,22 +204,81 @@ export class Sim {
 
   step(dt) {
     if (this.phase === 'idle' || this.phase === 'clear' || this.phase === 'fail') return;
+    if (this.phase === 'play') this.stepClock(dt);
     this.moveOrbs(dt);
-    if (this.phase === 'aim') return;
     this.stepBlasts(dt);
     this.stepShards(dt);
     this.stepZaps(dt);
     if (this.orbs.some((o) => o.dead)) this.orbs = this.orbs.filter((o) => !o.dead);
-    if (this.phase === 'chain') this.settle();
+    if (this.phase === 'play') this.settle();
     else this.stepFinale(dt);
+  }
+
+  stepClock(dt) {
+    if (this.comboT > 0 && (this.comboT -= dt) <= 0) {
+      this.chain = 0;
+      this.events.push({ type: 'comboOff' });
+    }
+    if (this.fever > 0) {
+      this.feverGap = Math.max(0, this.feverGap - dt);
+      this.fever = Math.max(0, this.fever - dt);
+      if (this.fever === 0) this.events.push({ type: 'feverEnd' });
+    } else if (this.started && this.time > 0) {
+      this.time = Math.max(0, this.time - dt);
+      this.charge *= Math.exp(-FEVER.leak * dt);
+      if (this.time === 0) this.events.push({ type: 'timeUp' });
+    }
+    if (this.taps < this.hold) {
+      this.reload += dt;
+      if (this.reload >= this.reloadTime) {
+        this.reload = 0;
+        this.taps += 1;
+        this.events.push({ type: 'bomb', taps: this.taps });
+      }
+    } else this.reload = 0;
+    if (this.time <= 0) return;
+    this.spawnT -= dt;
+    if (this.spawnT <= 0 && this.orbs.length < this.crowd + this.spec.waters) {
+      this.spawnT = (this.rng() * 2) / (SPAWN.refill * (this.fever > 0 ? 3 : 1));
+      this.spawn();
+    }
+    if (this.surprise && this.started && this.time <= this.surprise.at) {
+      const { kind } = this.surprise;
+      this.surprise = null;
+      this.startSurprise(kind);
+    }
+  }
+
+  spawn(kind, delay = 0) {
+    const thirsty = this.fever <= 0 && this.orbs.reduce((n, o) => n + (o.kind === 'water'), 0) < this.spec.waters;
+    const o = this.makeOrb(this.spec, kind ?? (thirsty && this.rng() < 0.3 ? 'water' : undefined));
+    o.birth = SPAWN.rest + delay;
+    this.orbs.push(o);
+    return o;
+  }
+
+  startSurprise(kind) {
+    this.events.push({ type: 'surprise', kind });
+    if (kind === 'rain') for (let i = 0; i < SURPRISE.gold; i++) this.spawn('gold', this.rng() * 0.8);
+    if (kind === 'flood') for (let i = 0; i < SURPRISE.flood; i++) this.spawn('normal', this.rng() * 0.8);
+    if (kind === 'giant') {
+      const o = this.spawn('giant');
+      Object.assign(o, { r: SURPRISE.giantR, hp: SURPRISE.giantHp, maxHp: SURPRISE.giantHp, armored: false, vx: o.vx * 0.6, vy: o.vy * 0.6 });
+      this.bounce(o, o.r);
+    }
   }
 
   moveOrbs(dt) {
     const pull = this.value('gravity');
     const holes = this.blasts.some((b) => b.hole);
-    stepGroups(this.groups, dt);
     for (const o of this.orbs) {
+      if (o.birth > 0) { o.birth -= dt; continue; }
       if (o.cool > 0) o.cool -= dt;
+      // Headings drift at random, so nobody runs in straight lines.
+      o.turn += ((this.rng() - 0.5) * 22 - o.turn * 1.6) * dt;
+      const c = Math.cos(o.turn * dt);
+      const s = Math.sin(o.turn * dt);
+      [o.vx, o.vy] = [o.vx * c - o.vy * s, o.vx * s + o.vy * c];
       let gx = 0;
       let gy = 0;
       let power = pull;
@@ -229,14 +295,6 @@ export class Sim {
         }
         const g = Math.hypot(gx, gy);
         if (g > 1) { gx /= g; gy /= g; }
-      }
-      if (o.group) {
-        // Formation orbs drift back to their slot; a strong pull still drags them out.
-        const slot = o.group.slot(o);
-        const k = Math.min(1, dt * (gx || gy ? 1.2 : 5));
-        o.x += (slot.x - o.x) * k + gx * power * dt;
-        o.y += (slot.y - o.y) * k + gy * power * dt;
-        continue;
       }
       o.x += (o.vx + gx * power) * dt;
       o.y += (o.vy + gy * power) * dt;
@@ -271,11 +329,11 @@ export class Sim {
       } else if (b.t < holdEnd) b.r = b.R;
       else b.r = b.R * Math.max(0, 1 - (b.t - holdEnd) / BLAST.shrink);
       for (const o of this.orbs) {
-        if (o.dead) continue;
+        if (o.dead || o.birth > 0) continue;
         const dx = o.x - b.x;
         const dy = o.y - b.y;
         const reach = b.r + o.r * 0.8;
-        if (dx * dx + dy * dy < reach * reach) this.hit(o);
+        if (dx * dx + dy * dy < reach * reach) this.hit(o, next(b.from));
       }
       const boss = this.boss;
       if (boss && !b.touched && Math.hypot(boss.x - b.x, boss.y - b.y) < b.r + boss.r) {
@@ -285,9 +343,9 @@ export class Sim {
     }
     this.blasts = this.blasts.filter((b) => {
       if (b.t < BLAST.grow + b.hold + BLAST.shrink) return true;
-      if (b.echo && this.phase === 'chain') {
+      if (b.echo && this.phase === 'play') {
         this.events.push({ type: 'echo', x: b.x, y: b.y });
-        this.addBlast(b.x, b.y, 0.9, b.color, false);
+        this.addBlast(b.x, b.y, 0.9, b.color, false, b.from);
       }
       return false;
     });
@@ -301,8 +359,8 @@ export class Sim {
       if (s.x < 0 || s.x > this.w) s.vx = -s.vx;
       if (s.y < 0 || s.y > this.h) s.vy = -s.vy;
       for (const o of this.orbs) {
-        if (!o.dead && o.cool <= 0 && Math.hypot(o.x - s.x, o.y - s.y) < o.r + 5) {
-          this.hit(o);
+        if (!o.dead && o.birth <= 0 && o.cool <= 0 && Math.hypot(o.x - s.x, o.y - s.y) < o.r + 5) {
+          this.hit(o, s.from);
           s.life = 0;
           break;
         }
@@ -325,19 +383,19 @@ export class Sim {
     });
     for (const z of due) {
       if (z.boss) this.hitBoss(z.x, z.y);
-      else if (!z.orb.dead) this.hit(z.orb, true);
+      else if (!z.orb.dead) this.hit(z.orb, z.from, true);
     }
   }
 
-  hit(o, force = false) {
+  hit(o, from, force = false) {
     if (o.cool > 0 && !force) return;
     o.hp -= 1;
     if (o.hp > 0) {
-      o.cool = ARMOR_COOLDOWN;
-      this.events.push({ type: 'crack', x: o.x, y: o.y });
+      o.cool = o.kind === 'giant' ? GIANT_COOLDOWN : ARMOR_COOLDOWN;
+      this.events.push({ type: 'crack', x: o.x, y: o.y, giant: o.kind === 'giant' });
       return;
     }
-    this.pop(o);
+    this.pop(o, from);
   }
 
   // A water orb is no progress: it puts out every blast around it.
@@ -355,16 +413,14 @@ export class Sim {
     this.events.push({ type: 'splash', x: o.x, y: o.y, r: WATER_REACH, out });
   }
 
-  pop(o) {
-    if (o.kind === 'water') {
-      if (this.phase === 'finale') o.dead = true;
-      else this.splash(o);
-      return;
-    }
+  pop(o, from) {
+    if (o.kind === 'water' && this.phase === 'play' && this.fever <= 0) { this.splash(o); return; }
     o.dead = true;
+    if (o.kind === 'water') return;
     this.popped += 1;
     this.totalPops += 1;
     this.chain += 1;
+    this.comboT = COMBO_TIME;
     this.bestChain = Math.max(this.bestChain, this.chain);
     if (o.kind === 'gold') this.goldPops += 1;
     const jackpot = this.fusions.has('jackpot');
@@ -375,17 +431,25 @@ export class Sim {
     });
     if (!this.spec.boss && this.popped === this.spec.target) this.events.push({ type: 'goal' });
     if (this.phase === 'finale') return;
-    this.addCharge(o.kind === 'gold' && jackpot ? FUSIONS.jackpot.charge : 1);
+    from.shot.kills += 1;
+    this.addCharge(Math.min(FEVER.steep, from.shot.kills) * (o.kind === 'gold' && jackpot ? FUSIONS.jackpot.charge : 1));
     if (o.kind === 'crown') {
       this.mult *= 2;
-      this.gainBomb(o.x, o.y);
+      this.taps = this.hold;
       this.events.push({ type: 'crown', x: o.x, y: o.y, mult: this.mult });
     }
     if (o.kind === 'split') this.breed(o);
-    if (this.fusions.has('storm') && this.chain % FUSIONS.storm.every === 0) this.strike(o, FUSIONS.storm.strikes);
-    this.addBlast(o.x, o.y, o.kind === 'bomb' ? 2 : 1, o.color, true);
-    if (o.kind === 'bolt' || this.rng() < this.value('bolt')) this.zapFrom(o, o.kind === 'bolt' ? 4 : 2);
-    if (o.kind === 'shard' || this.rng() < this.value('shard')) this.shatter(o, o.kind === 'shard' ? 6 : 3);
+    if (this.fusions.has('storm') && this.chain % FUSIONS.storm.every === 0) this.strike(o, FUSIONS.storm.strikes, next(from));
+    if (o.kind === 'giant') {
+      this.addBlast(o.x, o.y, 4, o.color, false, { link: 0, shot: from.shot });
+      this.shatter(o, 16, next(from));
+    } else this.addBlast(o.x, o.y, o.kind === 'bomb' ? 2 : 1, o.color, true, from);
+    // Card sparks fade along the chain like the blasts do, or they would feed themselves forever.
+    const fade = this.fever > 0 ? 1 : BLAST.fade ** from.link;
+    if (o.kind === 'bolt') this.zapFrom(o, 4, next(from));
+    else if (this.rng() < this.value('bolt') * fade) this.zapFrom(o, 2, next(from));
+    if (o.kind === 'shard') this.shatter(o, 6, next(from));
+    else if (this.rng() < this.value('shard') * fade) this.shatter(o, 3, next(from));
   }
 
   breed(o) {
@@ -394,16 +458,16 @@ export class Sim {
       const a = base + (i / 3) * TAU;
       this.orbs.push({
         ...o, x: o.x + Math.cos(a) * 8, y: o.y + Math.sin(a) * 8, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130,
-        r: ORB_R * 0.75, kind: 'normal', hp: 1, dead: false, cool: 0.3, group: null, color: (o.color + i) % 5,
+        r: ORB_R * 0.75, kind: 'normal', hp: 1, dead: false, cool: 0.3, birth: 0, turn: 0, color: (o.color + i) % 5,
       });
     }
   }
 
-  strike(o, count) {
-    const live = this.orbs.filter((x) => !x.dead && x.kind !== 'water' && !this.zaps.some((z) => z.orb === x));
+  strike(o, count, from) {
+    const live = this.orbs.filter((x) => !x.dead && x.birth <= 0 && x.kind !== 'water' && !this.zaps.some((z) => z.orb === x));
     for (let i = 0; i < count && live.length; i++) {
       const [orb] = live.splice(Math.floor(this.rng() * live.length), 1);
-      this.zaps.push({ orb, t: ZAP_DELAY });
+      this.zaps.push({ orb, from, t: ZAP_DELAY });
       this.events.push({ type: 'zap', x: o.x, y: o.y, tx: orb.x, ty: orb.y });
     }
   }
@@ -414,10 +478,10 @@ export class Sim {
     return gain;
   }
 
-  zapFrom(o, count) {
+  zapFrom(o, count, from) {
     const near = [];
     for (const other of this.orbs) {
-      if (other.dead || other.kind === 'water' || this.zaps.some((z) => z.orb === other)) continue;
+      if (other.dead || other.birth > 0 || other.kind === 'water' || this.zaps.some((z) => z.orb === other)) continue;
       const d = Math.hypot(other.x - o.x, other.y - o.y);
       if (d < ZAP_RANGE) near.push({ d, orb: other });
     }
@@ -427,7 +491,7 @@ export class Sim {
     const far = near.filter((n) => n.d > reach);
     const picks = (far.length >= count ? far : near).slice(0, count);
     for (const { orb } of picks) {
-      this.zaps.push({ orb, t: ZAP_DELAY });
+      this.zaps.push({ orb, from, t: ZAP_DELAY });
       this.events.push({ type: 'zap', x: o.x, y: o.y, tx: orb.x, ty: orb.y });
     }
     const boss = this.boss;
@@ -437,13 +501,13 @@ export class Sim {
     }
   }
 
-  shatter(o, count) {
+  shatter(o, count, from) {
     const base = this.rng() * TAU;
     for (let i = 0; i < count; i++) {
       const a = base + (i / count) * TAU;
       this.shards.push({
         x: o.x, y: o.y, vx: Math.cos(a) * SHARD_SPEED, vy: Math.sin(a) * SHARD_SPEED,
-        life: SHARD_LIFE, color: o.color,
+        life: SHARD_LIFE, color: o.color, from,
       });
     }
   }
@@ -467,8 +531,10 @@ export class Sim {
     boss.hurt = 1;
     boss.cool = BOSS_COOLDOWN;
     this.chain += 1;
+    this.comboT = COMBO_TIME;
     this.bestChain = Math.max(this.bestChain, this.chain);
     const gain = this.addScore(2);
+    this.addCharge(FEVER.boss);
     this.events.push({ type: 'bossHit', x, y, hp: boss.hp, gain, chain: this.chain });
     if (boss.hp > 0) {
       if (boss.rage < 2 && boss.hp <= (boss.maxHp * (2 - boss.rage)) / 3) this.enrage();
@@ -480,7 +546,7 @@ export class Sim {
     if (healed) this.hearts += 1;
     this.events.push({ type: 'bossDead', x: boss.x, y: boss.y, gain: reward, healed });
     this.events.push({ type: 'goal' });
-    this.addBlast(boss.x, boss.y, 3.4, 1, false);
+    this.addBlast(boss.x, boss.y, 3.4, 1, false, { link: 0, shot: { kills: 0 } });
   }
 
   // At two thirds and one third of its health the boss turns the shield round and spits orbs.
@@ -501,19 +567,14 @@ export class Sim {
   }
 
   settle() {
-    if (this.blasts.length || this.shards.length || this.zaps.length) return;
-    if (this.goalMet) {
+    // A fever that is still burning is played out before the finale.
+    if (this.goalMet && this.fever <= 0) {
       this.phase = 'finale';
       this.finaleT = 0.25;
       this.finaleGap = 0.09;
+      for (const o of this.orbs) o.birth = 0;
       this.events.push({ type: 'finale', left: this.orbs.length });
-    } else if (this.taps > 0) {
-      // The chain died: its length and the half-filled bomb are gone with it.
-      this.events.push({ type: 'reload', chain: this.chain });
-      this.phase = 'aim';
-      this.chain = 0;
-      this.charge = 0;
-    } else {
+    } else if (this.time <= 0 && this.fever <= 0 && !this.blasts.length && !this.shards.length && !this.zaps.length) {
       this.phase = 'fail';
       this.hearts -= 1;
       this.events.push({ type: 'fail', missing: this.remaining, hearts: this.hearts });
@@ -530,8 +591,7 @@ export class Sim {
       this.finaleGap = Math.max(0.012, this.finaleGap * 0.93);
     }
     if (!this.orbs.length && this.finaleT <= -0.35) {
-      const perfect = this.stage > 0 && this.taps > 0;
-      const bonus = perfect ? this.addScore(10 * this.taps) : 0;
+      const bonus = this.time >= 1 ? this.addScore(3 * Math.floor(this.time)) : 0;
       this.phase = 'clear';
       this.events.push({ type: 'clear', stage: this.stage, bonus, chain: this.chain });
     }

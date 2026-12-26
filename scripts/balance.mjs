@@ -23,5 +23,5 @@ for (const [name, bot] of Object.entries(BOTS)) {
   const band = (a, b, boss) => pct(all.filter((l) => l.stage >= a && l.stage <= b && (l.stage % 5 === 0) === boss));
   console.log(name.padEnd(8), 'stage', [[1, 2], [3, 4], [6, 9], [11, 14], [16, 19], [21, 24], [26, 29]].map(([a, b]) => `${a}-${b}:${band(a, b, false)}`).join(' '),
     '| boss', [5, 10, 15, 20, 25, 30].map((n) => `${n}:${band(n, n, true)}`).join(' '),
-    `| sec ${q(all.map((l) => l.sec), 0.5).toFixed(1)} taps ${q(all.map((l) => l.taps), 0.5)}`);
+    `| sec ${q(all.map((l) => l.sec), 0.5).toFixed(1)} taps ${q(all.map((l) => l.taps), 0.5)} fever ${(all.reduce((s, l) => s + l.fevers, 0) / all.length).toFixed(2)}`);
 }

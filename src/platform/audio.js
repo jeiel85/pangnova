@@ -14,6 +14,7 @@ export class Audio {
     this.nextPop = 0;
     this.step = 0;
     this.nextStep = 0;
+    this.fast = false;
   }
 
   // Browsers only start audio after a touch, so this runs on the first pointer event.
@@ -117,8 +118,13 @@ export class Audio {
 
   goal() { this.boom(0.8); this.arp([12, 16, 19, 24, 28, 31], 0.055); }
 
-  // Rising two-note call: a new bomb is ready.
-  bomb() { this.arp([19, 26], 0.06, 'square', 0.16); }
+  reload() { if (this.ready) this.tone(this.fx, 'triangle', 520, 780, this.ctx.currentTime, 0.05, 0.12); }
+
+  fever() { this.boom(0.9); this.arp([12, 16, 19, 24, 19, 24, 28, 31, 36], 0.05, 'square', 0.14); }
+
+  surprise() { this.arp([24, 19, 24, 31], 0.06, 'square', 0.12); }
+
+  second() { if (this.ready) this.tone(this.fx, 'square', 880, 880, this.ctx.currentTime, 0.06, 0.1); }
 
   splash() {
     if (!this.ready) return;
@@ -145,7 +151,7 @@ export class Audio {
     while (this.nextStep < now + 0.18) {
       this.beat(this.step, this.nextStep);
       this.step = (this.step + 1) % 64;
-      this.nextStep += STEP;
+      this.nextStep += this.fast ? STEP * 0.78 : STEP;
     }
   }
 

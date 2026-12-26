@@ -35,6 +35,10 @@ button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 .meter{flex:1;height:calc(var(--u)*6.4);background:var(--ink);border-radius:99px;position:relative;overflow:hidden;border:calc(var(--u)*.7) solid var(--ink)}
 .meter i{position:absolute;inset:0;background:var(--coral);border-radius:99px;transform-origin:left;transform:scaleX(0);transition:transform .12s ease-out}
 .meter.full i{background:var(--mint)}
+.gauge{height:calc(var(--u)*5.4)}.gauge i{background:var(--grape);transition:none}.gauge b{font-size:calc(var(--u)*3.4)}
+.fever .gauge i{background:linear-gradient(90deg,var(--coral),var(--lemon),var(--mint),var(--sky))}
+#hTime{min-width:calc(var(--u)*15);font-size:calc(var(--u)*7);line-height:1;-webkit-text-stroke:calc(var(--u)*1.3) var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
+#hTime.late{color:var(--coral);animation:bob .25s ease-in-out infinite alternate}
 .meter b{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;font-size:calc(var(--u)*3.9)}
 
 #combo{position:fixed;left:0;right:0;bottom:calc(var(--bottom) + var(--u)*9);text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}

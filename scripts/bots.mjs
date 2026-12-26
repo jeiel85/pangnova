@@ -1,12 +1,11 @@
 // Bots that play the simulation; used by the balance report and by the tests.
 import { Sim } from '../src/game/sim.js';
-import { BLAST } from '../src/game/config.js';
 
 const DT = 1 / 60;
 export const BOTS = {
-  mash: { spots: 1, delay: 0.25, picky: false },
-  casual: { spots: 6, delay: 0.7, picky: false },
-  skilled: { spots: 60, delay: 0.35, picky: true },
+  mash: { spots: 1, delay: 0.15, picky: false },
+  casual: { spots: 5, delay: 0.75, picky: false },
+  skilled: { spots: 50, delay: 0.4, picky: true },
 };
 const PREF = ['storm', 'relay', 'jackpot', 'hole', 'meteor', 'tap', 'radius', 'linger', 'bolt', 'echo', 'gravity', 'bomb', 'shard', 'crowd', 'heart', 'gold', 'combo'];
 
@@ -23,11 +22,12 @@ function aim(sim, spots, rnd) {
     }
     let v = 0;
     for (const o of sim.orbs) {
-      const d = Math.hypot(o.x - x, o.y - y);
+      if (o.birth > 0) continue;
+      const d = Math.hypot(o.x - x, o.y - y) - (o.kind === 'giant' ? 30 : 0);
       if (d > R * 2.2) continue;
       if (sim.blasts.some((b) => Math.hypot(b.x - o.x, b.y - o.y) < b.R + 30)) continue; // already burning
       const w = d < R ? 1 : 0.4;
-      v += w * ({ water: -4, crown: 6, gold: 1.5, split: 3 }[o.kind] ?? 1);
+      v += w * ({ water: sim.fever > 0 ? 0 : -4, giant: 8, crown: 6, gold: 1.5, split: 3 }[o.kind] ?? 1);
     }
     if (sim.boss && Math.hypot(sim.boss.x - x, sim.boss.y - y) < R + sim.boss.r) v += sim.shielded(x, y) ? 0 : 12;
     if (v > best.v) best = { v, x, y };
@@ -45,26 +45,24 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
   let stage = 1;
   let began = 0;
   let taps = 0;
+  let fevers = 0;
   if (!hearts) sim.hearts = 1e9;
   sim.startStage(1);
   while (stage <= stages) {
     wait -= DT;
-    if (sim.taps > 0 && wait <= 0 && (sim.phase === 'aim' || sim.phase === 'chain')) {
-      // Players with a plan hold the last bomb until the chain is about to die.
-      const patient = bot.spots > 1 && sim.phase === 'chain' && sim.taps < sim.hold && sim.chainLeft > BLAST.hold * 0.8;
-      if (!patient) {
-        const p = aim(sim, bot.spots, rnd);
-        sim.tap(p.x, p.y);
-        taps += 1;
-        wait = bot.delay;
-      }
+    if (wait <= 0 && sim.phase === 'play' && sim.time > 0 && (sim.taps > 0 || sim.fever > 0)) {
+      const p = aim(sim, bot.spots, rnd);
+      sim.tap(p.x, p.y);
+      taps += 1;
+      wait = bot.delay * (sim.fever > 0 ? 0.5 : 1);
     }
     sim.step(DT);
     time += DT;
+    fevers += sim.events.reduce((n, e) => n + (e.type === 'fever'), 0);
     sim.events.length = 0;
     if (sim.phase !== 'clear' && sim.phase !== 'fail') continue;
     const won = sim.phase === 'clear';
-    log.push({ stage, won, sec: time - began, taps });
+    log.push({ stage, won, sec: time - began, taps, fevers, popped: sim.popped });
     if (hearts && !won && sim.hearts <= 0) break;
     if (won || !hearts) {
       const cards = sim.offer();
@@ -74,8 +72,9 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
     }
     began = time;
     taps = 0;
+    fevers = 0;
     sim.startStage(stage);
-    wait = 0.6;
+    wait = 1;
   }
   return { log, stage, time, dust: sim.dustEarned(), score: sim.score };
 }

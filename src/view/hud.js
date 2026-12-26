@@ -1,7 +1,7 @@
 // View: DOM side (HUD, overlays). Reports taps on `data-act` buttons to one callback.
 import { ICON } from './icons.js';
 import { THEME_LOOK } from './themes.js';
-import { FUSE_LEVEL, FUSIONS, LAB, THEMES } from '../game/config.js';
+import { FEVER, FUSE_LEVEL, FUSIONS, LAB, THEMES } from '../game/config.js';
 import { formatNumber, getLang, list, t } from '../i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,8 +46,16 @@ export class Hud {
       $('hHearts').innerHTML = v > 4 ? `${pips('heart', 1, 1, 'var(--coral)')}<b>${v}</b>` : pips('heart', v, 3, 'var(--coral)');
     });
     const max = sim.hold;
-    this.set('taps', `${sim.taps}/${max}`, () => { $('hTaps').innerHTML = pips('bomb', sim.taps, max, 'var(--lemon)'); });
-    this.set('charge', sim.charge / sim.chargeNeed, (v) => { $('hCharge').style.transform = `scaleX(${v})`; });
+    const fever = sim.fever > 0;
+    this.set('taps', `${fever ? max : sim.taps}/${max}`, () => { $('hTaps').innerHTML = pips('bomb', fever ? max : sim.taps, max, 'var(--lemon)'); });
+    this.set('charge', fever || sim.taps >= max ? 1 : sim.reload / sim.reloadTime, (v) => { $('hCharge').style.transform = `scaleX(${v})`; });
+    this.set('fever', fever ? sim.fever / FEVER.time : sim.charge / sim.chargeNeed, (v) => { $('hFever').style.transform = `scaleX(${v})`; });
+    this.set('feverOn', `${fever}${getLang()}`, () => {
+      this.el.hud.classList.toggle('fever', fever);
+      $('hFeverName').textContent = t('fever');
+    });
+    this.set('time', sim.time < 5 ? sim.time.toFixed(1) : Math.ceil(sim.time), (v) => { $('hTime').textContent = v; });
+    this.set('late', sim.time < 5 && !fever, (v) => $('hTime').classList.toggle('late', v));
     this.set('mult', sim.mult, (v) => {
       $('hMult').hidden = v < 2;
       $('hMult').textContent = `×${v}`;
@@ -72,9 +80,9 @@ export class Hud {
     );
   }
 
-  // A bomb was earned: the counter jumps so it is noticed without looking away for long.
-  gain() {
-    $('hTaps').animate([{ transform: 'scale(1.7)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+  // Pressed with no bomb left.
+  empty() {
+    $('hTaps').animate([0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 220 });
   }
 
   flash(text, color) {

@@ -2,18 +2,21 @@
 Pangnova: One Tap Chain Blast
 
 # Short description (80)
-Throw a bomb, keep the chain alive, clear the screen. No ads.
+Tap where orbs crowd together, chain the blasts, fill the fever. No ads.
 
 # Full description (4000)
-Blast. Keep it alive. Clear it all.
+Find the crowd. Blast it.
 
-Hold to aim, let go, bang! Every orb caught in a blast explodes too, and sets off the next one. Chains charge new bombs: throw one into the next group before the chain dies.
+Tap and bang! Every orb caught in a blast explodes too, and sets off the next one. Orbs pop up all over the screen and drift wherever they like, so catch the moment they bunch up.
 
 ■ One simple rule
-Pop enough orbs to win. Reach the goal and every orb left on screen bursts in a grand finale.
+Pop enough orbs before time runs out. Reach the goal and every orb left on screen bursts in a grand finale.
 
-■ Where to throw
-Orbs move as islands, rings, lanes and wheels. Water puts blasts out; a crown orb doubles your score.
+■ Big blasts bring the fever
+The more orbs one bomb takes, the faster the fever fills. During a fever the clock stops and bombs never run out: hold and sweep the screen.
+
+■ You never know what comes next
+Gold rains down, orbs flood in, a giant shows up. Water puts blasts out; a crown orb doubles your score.
 
 ■ Every card makes it bigger
 Pick one of three upgrade cards after each stage: chain lightning, star shards, gravity wells, echoes. Raise the right pair and a fusion card opens.

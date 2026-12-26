@@ -1,6 +1,5 @@
-Tapping anywhere no longer works.
-- Chains charge bombs: throw the next one before the chain dies.
-- Orbs move as islands, rings, lanes and wheels.
-- New water, crown and cluster orbs.
-- Bosses carry a turning shield.
-- Raise two matching cards to open a fusion card.
+Orbs appear at random and drift freely again. The set formations are gone.
+- Bombs go off the moment you tap.
+- Big blasts fill the fever: endless bombs while it lasts.
+- Gold rain, floods and giants can show up at any time.
+- Stages are now about reaching the goal before time runs out.

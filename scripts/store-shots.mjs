@@ -6,8 +6,8 @@ import { playStage, withGame } from './browser.mjs';
 const [lang = 'ko', device = 'phone'] = process.argv.slice(2);
 const SIZE = { phone: { W: 1080, H: 1920, w: 405, h: 660, dpr: 2.4 }, tablet: { W: 1600, H: 2560, w: 640, h: 900, dpr: 2.2 } }[device];
 const CAPTION = {
-  ko: ['연쇄 폭발로\n화면을 싹쓸이', '꾹 눌러 조준하고\n손을 떼면 팡!', '꺼지기 전에 던져\n연쇄를 이으세요', '두 카드를 키우면\n합체 카드가 열립니다', '도는 방패의\n열린 쪽을 노리세요', '모은 별가루로\n영구 강화'],
-  en: ['Chain blasts\nclear the screen', 'Hold to aim,\nlet go to blast', 'Throw again before\nthe chain dies', 'Raise two cards,\nopen a fusion', 'Hit the boss through\nthe open side', 'Permanent upgrades\nwith stardust'],
+  ko: ['연쇄 폭발로\n화면을 싹쓸이', '공이 모인 곳을\n노려 누르세요', '피버가 차면\n폭탄이 무한', '두 카드를 키우면\n합체 카드가 열립니다', '도는 방패의\n열린 쪽을 노리세요', '모은 별가루로\n영구 강화'],
+  en: ['Chain blasts\nclear the screen', 'Tap where orbs\ncrowd together', 'Fill the fever:\nendless bombs', 'Raise two cards,\nopen a fusion', 'Hit the boss through\nthe open side', 'Permanent upgrades\nwith stardust'],
 }[lang];
 const COLOR = ['#ffe14a', '#2fd98a', '#29b8ff', '#ff4d6d', '#ff8a1f', '#b46bff'];
 const out = `store/screenshots/${lang}-${device}`;
@@ -47,16 +47,23 @@ await withGame({ width: SIZE.w, height: SIZE.h, dpr: SIZE.dpr, locale: lang === 
   await page.waitForTimeout(1200);
   const spot = await page.evaluate(() => {
     const { sim, scene: { view: v } } = __pn;
-    const o = sim.orbs.filter((o) => o.group && o.y > sim.h * 0.45)[0];
+    const near = (o) => sim.orbs.filter((p) => Math.hypot(p.x - o.x, p.y - o.y) < 70).length;
+    const o = sim.orbs.filter((o) => o.y > sim.h * 0.3 && o.y < sim.h * 0.8).sort((a, b) => near(b) - near(a))[0];
     return [(o.x * v.scale + v.x) / v.dpr, (o.y * v.scale + v.y) / v.dpr];
   });
-  await page.mouse.move(...spot);
+  await page.mouse.click(...spot);
+  await page.waitForTimeout(260);
+  await snap();
+  await stage(9, { ...strong, radius: 5, bolt: 2, shard: 1 }, 'comic', 86000);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => __pn.sim.addCharge(1e6));
+  await page.waitForTimeout(1100);
+  await page.mouse.move(SIZE.w * 0.25, SIZE.h * 0.4);
   await page.mouse.down();
-  await page.waitForTimeout(300);
+  await page.mouse.move(SIZE.w * 0.75, SIZE.h * 0.75, { steps: 40 });
+  await page.waitForTimeout(500);
   await snap();
   await page.mouse.up();
-  await chainOf(24, 9, { ...strong, radius: 5, bolt: 2, shard: 1 }, 'comic', 86000);
-  await snap();
   await page.evaluate(() => {
     Object.assign(__pn.sim.perks, { bolt: 3, linger: 3, gold: 3, combo: 2, shard: 1, bomb: 0 });
     __pn.hud.pick([{ id: 'storm', levels: 1, rarity: 'fusion', level: 0 }, { id: 'combo', levels: 1, rarity: 'rare', level: 2 }, { id: 'shard', levels: 3, rarity: 'epic', level: 1 }], __pn.sim);
