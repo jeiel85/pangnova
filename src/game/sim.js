@@ -3,7 +3,7 @@
 import { createRng } from './rng.js';
 import {
   AMMO, BLAST, COMBO_TIME, FEVER, FUSE_LEVEL, FUSIONS, LAB, ORB_R, PERKS, RARITIES, SINGLE_LEVEL,
-  SPAWN, SURPRISE, WATER_REACH, WORLD_AREA, stageSpec,
+  SPAWN, SURPRISE, TWIST, TWISTS, WATER_REACH, WORLD_AREA, stageSpec,
 } from './config.js';
 
 const TAU = Math.PI * 2;
@@ -34,8 +34,9 @@ export class Sim {
     this.score = 0;
     this.goldPops = 0;
     this.totalPops = 0;
-    this.bestChain = 0;
+    this.bestShot = 0; // most orbs taken by one bomb, fevers aside
     this.stage = 0;
+    this.lastTwist = null;
     this.events = [];
     this.phase = 'idle';
     this.feverGap = 0;
@@ -79,7 +80,7 @@ export class Sim {
   startStage(n) {
     this.clearStage();
     this.stage = n;
-    const spec = stageSpec(n);
+    const spec = this.twist(stageSpec(n));
     this.spec = spec;
     this.time = spec.time;
     this.taps = this.hold;
@@ -101,6 +102,21 @@ export class Sim {
     this.phase = 'play';
   }
 
+  // Rolls what is different about this stage; never the same thing twice in a row.
+  twist(spec) {
+    let id = null;
+    if (!spec.boss && spec.n >= TWIST.from && this.rng() < TWIST.chance) {
+      const pool = Object.keys(TWISTS).filter((k) => k !== this.lastTwist);
+      id = pool[Math.floor(this.rng() * pool.length)];
+    }
+    this.lastTwist = id;
+    const { count = 1, speed = 1, size = 1, bomb = 0, target = 1 } = TWISTS[id] ?? {};
+    return {
+      ...spec, twist: id, size, bomb,
+      count: Math.round(spec.count * count), speed: spec.speed * speed, target: Math.round(spec.target * target),
+    };
+  }
+
   // Extra orbs from the crowd card do not raise the target.
   get crowd() {
     return Math.round(this.spec.count * this.value('crowd') * (this.fever > 0 ? FEVER.crowd : 1));
@@ -113,7 +129,7 @@ export class Sim {
     let kind = forced ?? 'normal';
     if (!forced) {
       let edge = 0;
-      for (const [id, share] of [['gold', this.value('gold')], ['bomb', this.value('bomb')], ['bolt', special], ['shard', special], ['split', spec.split]]) {
+      for (const [id, share] of [['gold', this.value('gold')], ['bomb', this.value('bomb') + spec.bomb], ['bolt', special], ['shard', special], ['split', spec.split]]) {
         edge += share;
         if (roll < edge) { kind = id; break; }
       }
@@ -127,7 +143,7 @@ export class Sim {
       y: ORB_R + rng() * (this.h - ORB_R * 2),
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      r: ORB_R * (0.88 + rng() * 0.24),
+      r: ORB_R * (0.88 + rng() * 0.24) * spec.size,
       kind,
       hp: armored ? spec.armorHp : 1,
       armored,
@@ -152,6 +168,8 @@ export class Sim {
 
   get reloadTime() { return AMMO.reload * (this.fusions.has('relay') ? FUSIONS.relay.reload : 1); }
 
+  get big() { return Math.min(AMMO.bigMax, Math.round(AMMO.big + this.stage * AMMO.bigPerStage)); }
+
   get chargeNeed() { return Math.min(FEVER.max, FEVER.need + this.stage * FEVER.perStage); }
 
   addCharge(n) {
@@ -160,6 +178,7 @@ export class Sim {
     if (this.charge < this.chargeNeed) return;
     this.charge = 0;
     this.fever = FEVER.time;
+    this.feverShot = { kills: 0, x: this.w / 2, y: this.h * 0.45, fever: true };
     this.taps = this.hold;
     this.events.push({ type: 'fever' });
   }
@@ -180,7 +199,8 @@ export class Sim {
     this.started = true;
     const cx = Math.min(this.w, Math.max(0, x));
     const cy = Math.min(this.h, Math.max(0, y));
-    const from = { link: 0, shot: { kills: 0 } };
+    // Everything thrown in one fever counts as a single shot.
+    const from = { link: 0, shot: this.fever > 0 ? this.feverShot : { kills: 0, x: cx, y: cy, fever: false } };
     this.addBlast(cx, cy, 1.25, 0, true, from);
     if (this.fusions.has('hole')) this.blasts.at(-1).hole = true;
     this.events.push({ type: 'tap', x: cx, y: cy });
@@ -222,7 +242,7 @@ export class Sim {
     if (this.fever > 0) {
       this.feverGap = Math.max(0, this.feverGap - dt);
       this.fever = Math.max(0, this.fever - dt);
-      if (this.fever === 0) this.events.push({ type: 'feverEnd' });
+      if (this.fever === 0) this.events.push({ type: 'feverEnd', shot: this.feverShot });
     } else if (this.started && this.time > 0) {
       this.time = Math.max(0, this.time - dt);
       this.charge *= Math.exp(-FEVER.leak * dt);
@@ -421,18 +441,25 @@ export class Sim {
     this.totalPops += 1;
     this.chain += 1;
     this.comboT = COMBO_TIME;
-    this.bestChain = Math.max(this.bestChain, this.chain);
     if (o.kind === 'gold') this.goldPops += 1;
     const jackpot = this.fusions.has('jackpot');
+    const shot = this.phase === 'finale' ? null : from.shot;
+    if (shot) shot.kills += 1;
     const gain = this.addScore(o.kind === 'gold' ? 5 * (jackpot ? FUSIONS.jackpot.score : 1) : 1);
     this.events.push({
-      type: 'pop', x: o.x, y: o.y, kind: o.kind, color: o.color, chain: this.chain, gain,
-      finale: this.phase === 'finale',
+      type: 'pop', x: o.x, y: o.y, kind: o.kind, color: o.color, chain: this.chain, gain, shot,
+      finale: !shot,
     });
     if (!this.spec.boss && this.popped === this.spec.target) this.events.push({ type: 'goal' });
-    if (this.phase === 'finale') return;
-    from.shot.kills += 1;
-    this.addCharge(Math.min(FEVER.steep, from.shot.kills) * (o.kind === 'gold' && jackpot ? FUSIONS.jackpot.charge : 1));
+    if (!shot) return;
+    if (!shot.fever) {
+      this.bestShot = Math.max(this.bestShot, shot.kills);
+      if (shot.kills % this.big === 0) {
+        this.taps = Math.min(this.hold, this.taps + 1);
+        this.events.push({ type: 'big', shot });
+      }
+    }
+    this.addCharge(Math.min(FEVER.steep, shot.kills) * (o.kind === 'gold' && jackpot ? FUSIONS.jackpot.charge : 1));
     if (o.kind === 'crown') {
       this.mult *= 2;
       this.taps = this.hold;
@@ -441,7 +468,7 @@ export class Sim {
     if (o.kind === 'split') this.breed(o);
     if (this.fusions.has('storm') && this.chain % FUSIONS.storm.every === 0) this.strike(o, FUSIONS.storm.strikes, next(from));
     if (o.kind === 'giant') {
-      this.addBlast(o.x, o.y, 4, o.color, false, { link: 0, shot: from.shot });
+      this.addBlast(o.x, o.y, 4, o.color, false, { link: 0, shot });
       this.shatter(o, 16, next(from));
     } else this.addBlast(o.x, o.y, o.kind === 'bomb' ? 2 : 1, o.color, true, from);
     // Card sparks fade along the chain like the blasts do, or they would feed themselves forever.
@@ -532,7 +559,6 @@ export class Sim {
     boss.cool = BOSS_COOLDOWN;
     this.chain += 1;
     this.comboT = COMBO_TIME;
-    this.bestChain = Math.max(this.bestChain, this.chain);
     const gain = this.addScore(2);
     this.addCharge(FEVER.boss);
     this.events.push({ type: 'bossHit', x, y, hp: boss.hp, gain, chain: this.chain });
@@ -546,7 +572,7 @@ export class Sim {
     if (healed) this.hearts += 1;
     this.events.push({ type: 'bossDead', x: boss.x, y: boss.y, gain: reward, healed });
     this.events.push({ type: 'goal' });
-    this.addBlast(boss.x, boss.y, 3.4, 1, false, { link: 0, shot: { kills: 0 } });
+    this.addBlast(boss.x, boss.y, 3.4, 1, false, { link: 0, shot: { kills: 0, x: boss.x, y: boss.y, fever: false } });
   }
 
   // At two thirds and one third of its health the boss turns the shield round and spits orbs.

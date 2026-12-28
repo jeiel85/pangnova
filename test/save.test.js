@@ -28,9 +28,9 @@ test('lab purchases need enough dust', () => {
 
 test('recording a run keeps the best values', () => {
   const s = { ...defaultSave(), bestScore: 500, bestStage: 9 };
-  const r = recordRun(s, { score: 400, stage: 4, bestChain: 20, dustEarned: () => 7 });
+  const r = recordRun(s, { score: 400, stage: 4, bestShot: 20, dustEarned: () => 7 });
   assert.deepEqual(r, { dust: 7, newBest: false });
-  assert.deepEqual([s.bestScore, s.bestStage, s.bestChain, s.dust, s.runs], [500, 9, 20, 7, 1]);
+  assert.deepEqual([s.bestScore, s.bestStage, s.bestShot, s.dust, s.runs], [500, 9, 20, 7, 1]);
 });
 
 test('numbers use the units of each language', () => {

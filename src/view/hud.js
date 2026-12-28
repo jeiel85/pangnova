@@ -69,13 +69,13 @@ export class Hud {
     this.set('goal', `${done}/${total}`, (v) => { $('hGoal').textContent = v; });
   }
 
-  combo(chain) {
+  combo(kills) {
     const { combo } = this.el;
-    combo.querySelector('b').textContent = chain;
-    combo.querySelector('span').textContent = t('chain');
+    combo.querySelector('b').textContent = kills;
+    combo.querySelector('span').textContent = t('shot');
     combo.classList.add('on');
     combo.firstElementChild.animate(
-      [{ transform: `scale(${1.25 + Math.min(0.5, chain / 200)}) rotate(${(chain % 2 ? 1 : -1) * 4}deg)` }, { transform: 'scale(1)' }],
+      [{ transform: `scale(${1.25 + Math.min(0.5, kills / 100)}) rotate(${(kills % 2 ? 1 : -1) * 4}deg)` }, { transform: 'scale(1)' }],
       { duration: 140, easing: 'ease-out' },
     );
   }
@@ -128,7 +128,7 @@ export class Hud {
       <h1 class="${t('title').length > 4 ? 'long' : ''}">${t('title')}</h1>
       <p class="tag">${t('tagline')}</p>
       <div class="gap"></div>
-      <div class="stats"><div>${t('best')}<b>${formatNumber(save.bestScore)}</b></div><div>${t('bestStage')}<b>${save.bestStage}</b></div><div>${t('bestChain')}<b>${save.bestChain}</b></div></div>
+      <div class="stats"><div>${t('best')}<b>${formatNumber(save.bestScore)}</b></div><div>${t('bestStage')}<b>${save.bestStage}</b></div><div>${t('bestShot')}<b>${save.bestShot}</b></div></div>
       <button class="btn main" data-act="play">${t('play')}</button>
       <div class="row"><button class="btn" data-act="lab">${t('lab')}</button><button class="btn" data-act="settings">${t('settings')}</button></div>`, false);
   }
@@ -149,7 +149,7 @@ export class Hud {
       <h2>${t('over')}</h2>
       ${result.newBest ? `<div class="new">${t('newBest')}</div>` : ''}
       <div class="score-big">${formatNumber(sim.score)}</div>
-      <div class="stats"><div>${t('stage')}<b>${sim.stage}</b></div><div>${t('bestChain')}<b>${sim.bestChain}</b></div><div>${t('dust')}<b style="color:var(--lemon)">+${result.dust}</b></div></div>
+      <div class="stats"><div>${t('stage')}<b>${sim.stage}</b></div><div>${t('bestShot')}<b>${sim.bestShot}</b></div><div>${t('dust')}<b style="color:var(--lemon)">+${result.dust}</b></div></div>
       <button class="btn main" data-act="play">${t('restart')}</button>
       <div class="row"><button class="btn" data-act="lab">${t('lab')}</button><button class="btn" data-act="home">${t('home')}</button></div>`);
   }

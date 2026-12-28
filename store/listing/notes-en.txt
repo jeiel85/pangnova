@@ -1,5 +1,5 @@
-Orbs appear at random and drift freely again. The set formations are gone.
-- Bombs go off the moment you tap.
-- Big blasts fill the fever: endless bombs while it lasts.
-- Gold rain, floods and giants can show up at any time.
-- Stages are now about reaching the goal before time runs out.
+Every bomb matters more.
+- Bombs refill more slowly, but blasts are bigger.
+- Take enough orbs with one bomb and you get it back. The big number now counts one bomb.
+- From stage 3, stages mix it up: fast, tiny, jumbo, dark and bomb-filled.
+- Fevers are rarer and end with a total.

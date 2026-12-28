@@ -13,7 +13,10 @@ Tap and bang! Every orb caught in a blast explodes too, and sets off the next on
 Pop enough orbs before time runs out. Reach the goal and every orb left on screen bursts in a grand finale.
 
 ■ Big blasts bring the fever
-The more orbs one bomb takes, the faster the fever fills. During a fever the clock stops and bombs never run out: hold and sweep the screen.
+Take enough orbs with one bomb and you get it back, and the fever fills faster. During a fever the clock stops and bombs never run out: hold and sweep the screen.
+
+■ Stages that play differently
+Fast orbs, swarms of tiny ones, jumbo ones, and orbs that only show in the light of a blast.
 
 ■ You never know what comes next
 Gold rains down, orbs flood in, a giant shows up. Water puts blasts out; a crown orb doubles your score.
@@ -22,7 +25,7 @@ Gold rains down, orbs flood in, a giant shows up. Water puts blasts out; a crown
 Pick one of three upgrade cards after each stage: chain lightning, star shards, gravity wells, echoes. Raise the right pair and a fusion card opens.
 
 ■ Scores that snowball
-The longer the chain, the more every pop is worth. How long can yours get?
+The longer the chain, the more every pop is worth. How many can you take with one bomb?
 
 ■ A boss every five stages
 The angry boss hides behind a turning shield. Hit it through the open side.

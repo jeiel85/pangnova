@@ -34,6 +34,8 @@ let slow = 0;
 let lastSecond = 0;
 let timers = [];
 let seedCounter = 0;
+let lead = null; // the bomb whose count is on screen
+let leadAt = 0;
 
 const after = (sec, fn) => timers.push({ left: sec, fn });
 const persist = () => writeSave(localStorage, save);
@@ -105,6 +107,7 @@ function startRun() {
 function startStage(n) {
   mode = 'play';
   timers = [];
+  lead = null;
   slow = 0;
   const f = field();
   sim.setAspect(f.w / f.h);
@@ -116,9 +119,11 @@ function startStage(n) {
   const boss = sim.spec.boss;
   const debut = Object.keys(DEBUT).find((k) => DEBUT[k] === n);
   const goal = boss ? t('bossGoal') : t('goal', { n: sim.spec.target, s: sim.spec.time });
-  hud.banner(boss ? t('boss') : `${t('stage')} ${n}`, debut ? list('debut')[debut] : goal, boss);
-  after(debut || boss ? 1.6 : 0.8, () => hud.banner(null));
-  hud.hint(save.runs < 2 && n < 4 ? t(n === 1 ? 'hint' : 'feverHint') : null);
+  const [name, about] = list('twist')[sim.spec.twist] ?? [];
+  const lines = [about, debut && list('debut')[debut], goal].filter(Boolean);
+  hud.banner(boss ? t('boss') : name ?? `${t('stage')} ${n}`, lines.join('<br>'), boss);
+  after(lines.length > 1 || boss ? 1.6 : 0.8, () => hud.banner(null));
+  hud.hint(save.runs < 2 && n < 4 ? t(['hint', 'bigHint', 'feverHint'][n - 1], { n: sim.big }) : null);
 }
 
 function endRun() {
@@ -193,6 +198,15 @@ function pause() {
   hud.pause(save);
 }
 
+// Bombs overlap: show the one that is doing best, until it goes quiet.
+function count(shot) {
+  const now = performance.now();
+  if (lead && shot !== lead && shot.kills <= lead.kills && now - leadAt < 350) return;
+  lead = shot;
+  leadAt = now;
+  hud.combo(shot.kills);
+}
+
 function handle(e) {
   scene.consume(e, sim);
   if (mode !== 'play') return; // attract mode stays silent
@@ -204,10 +218,22 @@ function handle(e) {
       after(1.2, () => hud.hint(null));
       break;
     case 'pop':
+      // The scale starts over with every bomb, so a long climb is heard as one good shot.
+      audio.pop(e.shot?.kills ?? e.chain, e.kind);
+      buzz('light');
+      if (e.shot) count(e.shot);
+      break;
     case 'bossHit':
       audio.pop(e.chain, e.kind);
       buzz('light');
-      hud.combo(e.chain);
+      break;
+    case 'big':
+      audio.crown();
+      buzz('heavy');
+      hud.flash(t('big', { n: e.shot.kills }), 'var(--lemon)');
+      break;
+    case 'feverEnd':
+      hud.flash(t('feverTotal', { n: e.shot.kills }), 'var(--lemon)');
       break;
     case 'crack':
       audio.crack();

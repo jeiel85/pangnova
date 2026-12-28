@@ -134,8 +134,8 @@ export class Scene {
           this.punch(0.3, 0.12);
         }
         if (e.finale) this.ring(e.x, e.y, 60, color, 0.35);
-        if (e.chain % 6 === 0 || e.kind === 'bomb') {
-          this.word(e.x, e.y - 10, e.kind === 'bomb' ? 3 : 1 + (e.chain / 6) % 4 | 0, 30 + Math.min(30, e.chain * 0.4), color);
+        if (e.chain % 9 === 0 || e.kind === 'bomb') {
+          this.word(e.x, e.y - 10, e.kind === 'bomb' ? 3 : 1 + (e.chain / 9) % 4 | 0, 30 + Math.min(30, e.chain * 0.4), color);
         }
         this.punch(0.05, 0);
         this.heat = Math.min(1, this.heat + 0.02);
@@ -245,7 +245,11 @@ export class Scene {
     for (const b of blasts) this.drawBlast(b, X, Y, S);
     if (sim) {
       const focus = this.nearestThreat(sim);
-      for (const o of sim.orbs) this.drawOrb(o, X, Y, S, focus);
+      this.dark = sim.spec?.twist === 'dark' && sim.phase === 'play' && sim.fever <= 0;
+      for (const o of sim.orbs) {
+        if (this.dark && o.birth <= 0 && o.kind !== 'water' && !this.lit(o, blasts)) this.drawShadow(o, X, Y, S, focus);
+        else this.drawOrb(o, X, Y, S, focus);
+      }
       if (sim.boss) this.drawBoss(sim.boss, X, Y, S, focus);
       for (const s of sim.shards) {
         const a = Math.atan2(s.vy, s.vx);
@@ -278,6 +282,15 @@ export class Scene {
   }
 
   nearestThreat(sim) { return sim.blasts[sim.blasts.length - 1] ?? null; }
+
+  lit(o, blasts) { return blasts.some((b) => Math.hypot(b.x - o.x, b.y - o.y) < b.r * 2.2 + 30); }
+
+  // Lights out: only eyes in the dark, whatever kind of orb it is.
+  drawShadow(o, X, Y, S, focus) {
+    const { ink } = this.look;
+    this.batch.add(SHAPE.disc, X(o.x), Y(o.y), o.r * S, o.r * S, 0, ink, 0.75);
+    this.eyes(X(o.x), Y(o.y), o.r * S, focus, X, Y, S, ink, 0.3, false);
+  }
 
   drawBlast(b, X, Y, S) {
     const c = this.look.candy[b.color];

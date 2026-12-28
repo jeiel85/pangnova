@@ -46,6 +46,7 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
   let began = 0;
   let taps = 0;
   let fevers = 0;
+  let top = 0;
   if (!hearts) sim.hearts = 1e9;
   sim.startStage(1);
   while (stage <= stages) {
@@ -58,11 +59,12 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
     }
     sim.step(DT);
     time += DT;
+    for (const e of sim.events) if (e.shot && !e.shot.fever) top = Math.max(top, e.shot.kills);
     fevers += sim.events.reduce((n, e) => n + (e.type === 'fever'), 0);
     sim.events.length = 0;
     if (sim.phase !== 'clear' && sim.phase !== 'fail') continue;
     const won = sim.phase === 'clear';
-    log.push({ stage, won, sec: time - began, taps, fevers, popped: sim.popped });
+    log.push({ stage, won, sec: time - began, taps, fevers, popped: sim.popped, clock: sim.time / sim.spec.time, twist: sim.spec.twist, shot: top });
     if (hearts && !won && sim.hearts <= 0) break;
     if (won || !hearts) {
       const cards = sim.offer();
@@ -73,6 +75,7 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
     began = time;
     taps = 0;
     fevers = 0;
+    top = 0;
     sim.startStage(stage);
     wait = 1;
   }

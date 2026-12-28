@@ -1,9 +1,13 @@
 const KO = {
-  title: '팡노바', tagline: '모인 곳을 노려 펑펑', play: '터뜨리기', best: '최고 점수', bestStage: '최고 스테이지', bestChain: '최대 연쇄',
+  title: '팡노바', tagline: '모인 곳을 노려 펑펑', play: '터뜨리기', best: '최고 점수', bestStage: '최고 스테이지', bestShot: '한 방 최다',
   lab: '연구소', settings: '설정', stage: '스테이지', boss: '보스', goal: '{s}초 안에 {n}개', bossGoal: '방패가 열린 쪽을 노리세요',
   hint: '공이 모인 곳을 누르세요', feverHint: '한 번에 많이 터뜨리면 피버가 빨리 찹니다', fever: '피버', feverOn: '피버! 폭탄 무한',
   surprise: { rain: '황금 비!', flood: '와르르!', giant: '왕방울!' }, crown: '점수 ×{n}!', rage: '대장이 화났다!',
-  debut: { crown: '왕관 공: 점수 2배, 폭탄 가득', water: '× 물방울: 닿으면 폭발이 꺼집니다', split: '뭉친 공: 셋으로 갈라집니다' }, fuse: '{name} {a}/{b} → {to}', fusion: '합체', chain: '연쇄',
+  debut: { crown: '왕관 공: 점수 2배, 폭탄 가득', water: '× 물방울: 닿으면 폭발이 꺼집니다', split: '뭉친 공: 셋으로 갈라집니다' }, fuse: '{name} {a}/{b} → {to}', fusion: '합체', shot: '한 방에', big: '한 방 {n}개! 폭탄 +1', feverTotal: '피버 {n}개!', bigHint: '폭탄 하나로 {n}개를 터뜨리면 폭탄을 돌려받습니다',
+  twist: {
+    dash: ['후다닥', '공이 빠르게 돌아다닙니다'], tiny: ['깨알', '작은 공이 잔뜩 나옵니다'], jumbo: ['큼직', '큰 공이 나옵니다'],
+    dark: ['깜깜', '폭발 빛에 공이 드러납니다'], boom: ['화약고', '폭탄 공이 잔뜩 나옵니다'],
+  },
   cleared: '싹쓸이!', saved: '남은 시간 보너스',
   pick: '강화 카드를 고르세요', levels: 'Lv.{a} → {b}', newCard: '새 카드', common: '일반', rare: '희귀', epic: '전설',
   missed: '아깝다! {n}개 부족', bossMissed: '아깝다! 체력 {n} 남음', retry: '하트 하나로 다시 도전', over: '게임 끝', newBest: '신기록!', dust: '별가루', restart: '한 판 더', home: '처음으로',
@@ -23,11 +27,15 @@ const KO = {
   themeName: { night: '밤거리', comic: '만화책', soda: '민트소다', lava: '용암' },
 };
 const EN = {
-  title: 'PANGNOVA', tagline: 'Find the crowd. Blast it.', play: 'BLOW IT UP', best: 'Best score', bestStage: 'Best stage', bestChain: 'Best chain',
+  title: 'PANGNOVA', tagline: 'Find the crowd. Blast it.', play: 'BLOW IT UP', best: 'Best score', bestStage: 'Best stage', bestShot: 'Best bomb',
   lab: 'Lab', settings: 'Settings', stage: 'STAGE', boss: 'BOSS', goal: 'Pop {n} in {s}s', bossGoal: 'Hit it through the open side',
   hint: 'Tap where orbs crowd together', feverHint: 'Big blasts fill the fever gauge faster', fever: 'FEVER', feverOn: 'FEVER! No limits',
   surprise: { rain: 'GOLD RAIN!', flood: 'FLOOD!', giant: 'GIANT!' }, crown: 'SCORE ×{n}!', rage: 'BOSS IS MAD!',
-  debut: { crown: 'Crown orb: double score, full bombs', water: '× Water: puts out nearby blasts', split: 'Cluster: breaks into three' }, fuse: '{name} {a}/{b} → {to}', fusion: 'Fusion', chain: 'CHAIN',
+  debut: { crown: 'Crown orb: double score, full bombs', water: '× Water: puts out nearby blasts', split: 'Cluster: breaks into three' }, fuse: '{name} {a}/{b} → {to}', fusion: 'Fusion', shot: 'IN ONE BOMB', big: '{n} IN ONE! +1 BOMB', feverTotal: 'FEVER: {n}!', bigHint: 'Pop {n} with one bomb to get it back',
+  twist: {
+    dash: ['RUSH', 'Orbs run fast'], tiny: ['TINY', 'Lots of small orbs'], jumbo: ['JUMBO', 'Large orbs'],
+    dark: ['LIGHTS OUT', 'Blasts light up the orbs'], boom: ['POWDER KEG', 'Lots of bomb orbs'],
+  },
   cleared: 'CLEARED!', saved: 'Time bonus',
   pick: 'Pick an upgrade', levels: 'Lv.{a} → {b}', newCard: 'New', common: 'Common', rare: 'Rare', epic: 'Epic',
   missed: 'So close! {n} short', bossMissed: 'So close! {n} HP left', retry: 'Spend a heart, try again', over: 'Game over', newBest: 'NEW BEST!', dust: 'Stardust', restart: 'Play again', home: 'Home',

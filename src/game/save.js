@@ -5,7 +5,7 @@ import { LAB, THEMES } from './config.js';
 const KEY = 'pangnova.save.v1';
 
 export const defaultSave = () => ({
-  bestScore: 0, bestStage: 0, bestChain: 0, dust: 0, runs: 0,
+  bestScore: 0, bestStage: 0, bestShot: 0, dust: 0, runs: 0,
   lab: { radius: 0, heart: 0, head: 0, dust: 0 },
   theme: 'night', sound: true, music: true, haptics: true, calm: false, lang: null,
 });
@@ -22,7 +22,7 @@ export function parseSave(text) {
     return save;
   }
   if (!raw || typeof raw !== 'object') return save;
-  for (const k of ['bestScore', 'bestStage', 'bestChain', 'dust', 'runs']) save[k] = count(raw[k]);
+  for (const k of ['bestScore', 'bestStage', 'bestShot', 'dust', 'runs']) save[k] = count(raw[k]);
   for (const k of Object.keys(LAB)) save.lab[k] = count(raw.lab?.[k], LAB[k].max);
   for (const k of ['sound', 'music', 'haptics', 'calm']) if (typeof raw[k] === 'boolean') save[k] = raw[k];
   if (THEMES.some((t) => t.id === raw.theme && t.stage <= Math.max(1, save.bestStage))) save.theme = raw.theme;
@@ -58,6 +58,6 @@ export function recordRun(save, sim) {
   save.runs += 1;
   save.bestScore = Math.max(save.bestScore, sim.score);
   save.bestStage = Math.max(save.bestStage, sim.stage);
-  save.bestChain = Math.max(save.bestChain, sim.bestChain);
+  save.bestShot = Math.max(save.bestShot, sim.bestShot);
   return { dust, newBest };
 }

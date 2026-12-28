@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Sim, worldSize } from '../src/game/sim.js';
-import { AMMO, FEVER, FUSE_LEVEL, FUSIONS, LAB, PERKS, SURPRISE, WORLD_AREA, stageSpec } from '../src/game/config.js';
+import { AMMO, FEVER, FUSE_LEVEL, FUSIONS, LAB, PERKS, SURPRISE, TWIST, WORLD_AREA, stageSpec } from '../src/game/config.js';
 
 const DT = 1 / 60;
 const run = (sim, until, max = 4000) => {
@@ -158,6 +158,44 @@ test('one bomb that takes many orbs charges fever faster than many small ones', 
     return got;
   };
   assert.ok(charge([6]) > charge([2, 2, 2]) * 1.5);
+});
+
+test('a bomb that takes enough orbs is handed back, and a fever does not count', () => {
+  const pile = (sim, n) => place(sim, Array.from({ length: n }, (_, i) => ({ x: 100 + (i % 6) * 4, y: 100 + Math.floor(i / 6) * 4 })));
+  for (const [extra, back] of [[-1, 0], [0, 1]]) {
+    const sim = stage(1);
+    sim.spec = { ...sim.spec, target: 999 };
+    sim.addCharge = () => {};
+    pile(sim, sim.big + extra);
+    sim.tap(105, 105);
+    const ev = run(sim, (s) => !s.orbs.length);
+    assert.equal(ev.filter((e) => e.type === 'big').length, back);
+    assert.equal(sim.taps, sim.hold - 1 + back);
+    assert.equal(sim.bestShot, sim.big + extra);
+  }
+  const sim = stage(1);
+  sim.spec = { ...sim.spec, target: 999 };
+  sim.addCharge(sim.chargeNeed);
+  pile(sim, sim.big);
+  sim.tap(105, 105);
+  const ev = run(sim, (s) => s.fever <= 0);
+  assert.equal(sim.bestShot, 0);
+  assert.equal(ev.find((e) => e.type === 'feverEnd').shot.kills, sim.big);
+});
+
+test('stages take turns at being different; early and boss stages stay plain', () => {
+  const sim = stage(1);
+  const seen = new Set();
+  let last = null;
+  for (let n = 1; n <= 120; n++) {
+    sim.startStage(n);
+    const { twist, boss } = sim.spec;
+    if (boss || n < TWIST.from) assert.equal(twist, null, `stage ${n}`);
+    if (twist) assert.notEqual(twist, last);
+    last = twist;
+    seen.add(twist);
+  }
+  assert.equal(seen.size, 6);
 });
 
 test('a full gauge starts a fever: endless bombs, stopped clock, then back to normal', () => {

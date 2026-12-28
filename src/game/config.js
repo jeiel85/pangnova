@@ -6,28 +6,42 @@ export const BOSS_EVERY = 5;
 
 // Blasts shrink by `fade` with every link of a chain, so where the first bomb lands decides
 // how far it carries. Fever switches this off.
-export const BLAST = { radius: 42, fade: 0.65, grow: 0.22, hold: 0.7, shrink: 0.18 };
+export const BLAST = { radius: 50, fade: 0.72, grow: 0.2, hold: 0.7, shrink: 0.18 };
 
 // First stage in which each special orb shows up.
 export const DEBUT = { crown: 2, water: 4, split: 7 };
 
-// Bombs refill by time only: everyone gets the same number, aim decides what they do.
-export const AMMO = { hold: 3, reload: 0.95 };
+// Bombs refill slowly, so each one is worth waiting for. A bomb that takes `big` orbs is
+// handed back, and again at every further multiple.
+export const AMMO = { hold: 3, reload: 2.2, big: 14, bigPerStage: 0.5, bigMax: 30 };
 
 // The nth pop of one bomb adds n to the gauge (up to `steep`), so one good throw is worth
 // several careless ones, and it leaks while the clock runs. A full gauge stops the clock
 // and lifts every limit.
-export const FEVER = { need: 520, perStage: 35, max: 2000, leak: 0.04, steep: 9, boss: 25, time: 5, crowd: 1.7, scale: 1.12, gap: 0.09 };
+export const FEVER = { need: 1300, perStage: 80, max: 4500, leak: 0.04, steep: 9, boss: 25, time: 5, crowd: 1.7, scale: 1.12, gap: 0.09 };
 
 export const COMBO_TIME = 1.1;
 
 // Orbs appear one by one at random spots and are replaced the same way.
-export const SPAWN = { intro: 0.9, refill: 24, rest: 0.35 };
+export const SPAWN = { intro: 0.9, refill: 34, rest: 0.35 };
 
 // One surprise at a random moment of most stages.
 export const SURPRISE = { from: 2, chance: 0.7, kinds: ['rain', 'flood', 'giant'], gold: 14, flood: 34, giantHp: 7, giantR: 44 };
 
+// Most stages change how the orbs behave, never where they stand: that stays random.
+// `target` keeps the goal fair for the change.
+export const TWIST = { from: 3, chance: 0.75 };
+export const TWISTS = {
+  dash: { speed: 2.4, target: 1.12 },
+  tiny: { count: 1.55, size: 0.72, target: 1.4 },
+  jumbo: { count: 0.72, size: 1.6, target: 0.78 },
+  dark: { target: 0.92 },
+  boom: { bomb: 0.16, target: 1.15 },
+};
+
 export const WATER_REACH = 105;
+
+export const TARGET = { rise: 180, step: 1.5 };
 
 export function stageSpec(n) {
   const boss = n % BOSS_EVERY === 0;
@@ -36,9 +50,9 @@ export function stageSpec(n) {
     n,
     boss,
     count,
-    target: boss ? 1 : Math.round(40 + 245 * (1 - Math.exp((1 - n) / 11)) + Math.max(0, n - 25) * 3),
-    time: boss ? 24 : 16,
-    bossHp: boss ? Math.round(13 + n * 1.2) : 0,
+    target: boss ? 1 : Math.round(36 + TARGET.rise * (1 - Math.exp((1 - n) / 5)) + TARGET.step * (n - 1)),
+    time: boss ? 22 : 13,
+    bossHp: boss ? Math.round(15 + n * 0.8) : 0,
     shieldGap: boss ? Math.max(2.5, 3.7 - n * 0.045) : 0,
     speed: 34 + Math.min(40, n * 1.5),
     waters: n < DEBUT.water ? 0 : Math.min(12, 2 + Math.floor((n - DEBUT.water) / 3)),
