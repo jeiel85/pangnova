@@ -1,5 +1,3 @@
-Every bomb matters more.
-- Bombs refill more slowly, but blasts are bigger.
-- Take enough orbs with one bomb and you get it back. The big number now counts one bomb.
+Fixed the text for a big bomb running off the screen.
+- New since 1.3.0: larger blasts, slower bomb refills, and a bomb back when one takes enough orbs.
 - From stage 3, stages mix it up: fast, tiny, jumbo, dark and bomb-filled.
-- Fevers are rarer and end with a total.

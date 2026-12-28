@@ -3,7 +3,7 @@ const KO = {
   lab: '연구소', settings: '설정', stage: '스테이지', boss: '보스', goal: '{s}초 안에 {n}개', bossGoal: '방패가 열린 쪽을 노리세요',
   hint: '공이 모인 곳을 누르세요', feverHint: '한 번에 많이 터뜨리면 피버가 빨리 찹니다', fever: '피버', feverOn: '피버! 폭탄 무한',
   surprise: { rain: '황금 비!', flood: '와르르!', giant: '왕방울!' }, crown: '점수 ×{n}!', rage: '대장이 화났다!',
-  debut: { crown: '왕관 공: 점수 2배, 폭탄 가득', water: '× 물방울: 닿으면 폭발이 꺼집니다', split: '뭉친 공: 셋으로 갈라집니다' }, fuse: '{name} {a}/{b} → {to}', fusion: '합체', shot: '한 방에', big: '한 방 {n}개! 폭탄 +1', feverTotal: '피버 {n}개!', bigHint: '폭탄 하나로 {n}개를 터뜨리면 폭탄을 돌려받습니다',
+  debut: { crown: '왕관 공: 점수 2배, 폭탄 가득', water: '× 물방울: 닿으면 폭발이 꺼집니다', split: '뭉친 공: 셋으로 갈라집니다' }, fuse: '{name} {a}/{b} → {to}', fusion: '합체', shot: '한 방에', big: '한 방 {n}개!\n폭탄 +1', feverTotal: '피버 {n}개!', bigHint: '폭탄 하나로 {n}개를 터뜨리면 폭탄을 돌려받습니다',
   twist: {
     dash: ['후다닥', '공이 빠르게 돌아다닙니다'], tiny: ['깨알', '작은 공이 잔뜩 나옵니다'], jumbo: ['큼직', '큰 공이 나옵니다'],
     dark: ['깜깜', '폭발 빛에 공이 드러납니다'], boom: ['화약고', '폭탄 공이 잔뜩 나옵니다'],
@@ -31,7 +31,7 @@ const EN = {
   lab: 'Lab', settings: 'Settings', stage: 'STAGE', boss: 'BOSS', goal: 'Pop {n} in {s}s', bossGoal: 'Hit it through the open side',
   hint: 'Tap where orbs crowd together', feverHint: 'Big blasts fill the fever gauge faster', fever: 'FEVER', feverOn: 'FEVER! No limits',
   surprise: { rain: 'GOLD RAIN!', flood: 'FLOOD!', giant: 'GIANT!' }, crown: 'SCORE ×{n}!', rage: 'BOSS IS MAD!',
-  debut: { crown: 'Crown orb: double score, full bombs', water: '× Water: puts out nearby blasts', split: 'Cluster: breaks into three' }, fuse: '{name} {a}/{b} → {to}', fusion: 'Fusion', shot: 'IN ONE BOMB', big: '{n} IN ONE! +1 BOMB', feverTotal: 'FEVER: {n}!', bigHint: 'Pop {n} with one bomb to get it back',
+  debut: { crown: 'Crown orb: double score, full bombs', water: '× Water: puts out nearby blasts', split: 'Cluster: breaks into three' }, fuse: '{name} {a}/{b} → {to}', fusion: 'Fusion', shot: 'IN ONE BOMB', big: '{n} IN ONE!\n+1 BOMB', feverTotal: 'FEVER: {n}!', bigHint: 'Pop {n} with one bomb to get it back',
   twist: {
     dash: ['RUSH', 'Orbs run fast'], tiny: ['TINY', 'Lots of small orbs'], jumbo: ['JUMBO', 'Large orbs'],
     dark: ['LIGHTS OUT', 'Blasts light up the orbs'], boom: ['POWDER KEG', 'Lots of bomb orbs'],

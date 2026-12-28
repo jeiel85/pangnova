@@ -14,6 +14,24 @@ await withGame({ width: 412, height: 915 }, async (page) => {
   const bottom = await page.evaluate(() => document.querySelector('[data-act="settings"]').getBoundingClientRect().bottom);
   if (bottom > 1000) throw new Error(`Title buttons are cut off (bottom=${bottom})`);
   await page.setViewportSize({ width: 412, height: 915 });
+  // Every shout that flashes over the field must stay on screen, tilt and outline included.
+  const wide = await page.evaluate(async () => {
+    const { STRINGS } = await import('/src/i18n.js');
+    const bad = [];
+    for (const s of Object.values(STRINGS)) {
+      for (const text of [s.feverOn, s.rage, ...Object.values(s.surprise), ...['crown', 'big', 'feverTotal'].map((k) => s[k].replace('{n}', '1234'))]) {
+        __pn.hud.flash(text, '#fff');
+        const [fx] = document.getElementById('cheer').getAnimations().slice(-1);
+        fx.pause();
+        fx.currentTime = 200;
+        const r = document.querySelector('#cheer span').getBoundingClientRect();
+        fx.cancel();
+        if (r.left < 8 || r.right > innerWidth - 8) bad.push(text);
+      }
+    }
+    return bad;
+  });
+  if (wide.length) throw new Error(`Text runs off the screen: ${wide.join(' | ')}`);
   await act('play');
   await page.waitForTimeout(1000);
   await shot('2-field');

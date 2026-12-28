@@ -46,7 +46,7 @@ button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 #combo b{display:block;transform-origin:50% 100%;font-weight:400;font-size:calc(var(--u)*21);line-height:.9;color:var(--lemon);-webkit-text-stroke:calc(var(--u)*2.6) var(--ink);paint-order:stroke fill}
 #combo span{font-size:calc(var(--u)*5.4);-webkit-text-stroke:calc(var(--u)*1.2) var(--ink);paint-order:stroke fill}
 #cheer{position:fixed;left:0;right:0;top:30%;text-align:center;pointer-events:none;opacity:0;font-size:calc(var(--u)*14);-webkit-text-stroke:calc(var(--u)*2.8) var(--ink);paint-order:stroke fill}
-#cheer.long{font-size:calc(var(--u)*11)}
+#cheer span{display:inline-block;white-space:pre;line-height:1.1}
 #hint{position:fixed;left:6%;right:6%;bottom:calc(var(--bottom) + var(--u)*36);word-break:keep-all;text-align:center;pointer-events:none;font-size:calc(var(--u)*5.6);-webkit-text-stroke:calc(var(--u)*1.4) var(--ink);paint-order:stroke fill;animation:bob 1s ease-in-out infinite alternate}
 #banner{position:fixed;left:-4%;right:-4%;top:40%;background:var(--lemon);color:var(--ink);text-align:center;padding:calc(var(--u)*4) 8%;border-block:calc(var(--u)*1.2) solid var(--ink);rotate:-3deg;pointer-events:none}
 #banner.bad{background:var(--coral);color:var(--paper)}

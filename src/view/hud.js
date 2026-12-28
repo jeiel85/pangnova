@@ -87,8 +87,11 @@ export class Hud {
 
   flash(text, color) {
     const el = this.el.cheer;
-    el.textContent = text;
-    el.classList.toggle('long', text.length > 7);
+    const line = document.createElement('span');
+    line.textContent = text;
+    el.replaceChildren(line);
+    // Shrink to the screen, with room for the tilt and the outline.
+    line.style.fontSize = `${Math.min(1, (window.innerWidth * 0.84) / line.offsetWidth)}em`;
     el.style.color = color;
     el.animate([
       { opacity: 0, transform: 'scale(1.8)' },
