@@ -45,7 +45,8 @@ android {
     buildTypes {
         release {
             // -PtestSigning signs a release build with the debug key for on-device checks only.
-            signingConfig project.hasProperty('testSigning') ? signingConfigs.debug : signingConfigs.findByName('upload')
+            // -PunsignedBundle leaves the bundle unsigned for scripts/sign-bundle.mjs (CI has no upload key).
+            signingConfig project.hasProperty('unsignedBundle') ? null : project.hasProperty('testSigning') ? signingConfigs.debug : signingConfigs.findByName('upload')
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -76,7 +77,7 @@ try {
 
 // Never hand out an unsigned or debug-signed bundle by accident.
 gradle.taskGraph.whenReady { graph ->
-    if (graph.allTasks.any { it.name == 'bundleRelease' } && (!signingFile.exists() || project.hasProperty('testSigning'))) {
-        throw new GradleException('bundleRelease needs .keystore/release-signing.properties and must not use -PtestSigning.')
+    if (graph.allTasks.any { it.name == 'bundleRelease' } && !project.hasProperty('unsignedBundle') && (!signingFile.exists() || project.hasProperty('testSigning'))) {
+        throw new GradleException('bundleRelease needs .keystore/release-signing.properties and must not use -PtestSigning. For an unsigned one, pass -PunsignedBundle.')
     }
 }

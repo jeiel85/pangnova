@@ -2,6 +2,7 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch: # also builds the unsigned Play bundle; sign it locally with scripts/sign-bundle.mjs
 permissions: { contents: read }
 jobs:
   build:
@@ -16,3 +17,12 @@ jobs:
       - run: npm test
       - run: npm run android:sync
       - run: bash android/gradlew -p android assembleRelease -PtestSigning
+      - if: github.event_name == 'workflow_dispatch'
+        run: bash android/gradlew -p android bundleRelease -PunsignedBundle
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-bundle
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1

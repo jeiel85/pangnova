@@ -5,6 +5,7 @@
 ## 순서
 1. 업로드 키 생성 → `.keystore/`에 두고 저장소 밖에 백업
 2. `npm run android:play` → `android/app/build/outputs/bundle/release/app-release.aab`
+   - PC 메모리가 모자라면: `gh workflow run ci.yml` → `gh run download <실행 번호> -n unsigned-bundle -D <새 폴더>` → `node scripts/sign-bundle.mjs <받은 aab> <서명한 aab>`. 서명 키는 이 PC에만 둔다.
 3. 개인정보처리방침을 공개 URL에 게시(`docs/privacy.html` → https://jeiel85.github.io/pangnova/privacy.html)
 4. Play Console에서 앱 만들기 — **이때 `com.jeiel85.pangnova`가 영구 확정됩니다**
 5. 업로드용 서비스 계정에 이 앱의 출시 권한 부여
