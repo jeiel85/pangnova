@@ -2,7 +2,7 @@
 Pangnova: One Tap Chain Blast
 
 # Short description (80)
-Tap where orbs crowd together, chain the blasts, fill the fever. No ads.
+One-hand arcade game about timing chain blasts when drifting orbs bunch up
 
 # Full description (4000)
 Find the crowd. Blast it.
