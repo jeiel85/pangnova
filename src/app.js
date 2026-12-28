@@ -36,6 +36,7 @@ let timers = [];
 let seedCounter = 0;
 let lead = null; // the bomb whose count is on screen
 let leadAt = 0;
+let counted = false; // the count changed in this frame
 
 const after = (sec, fn) => timers.push({ left: sec, fn });
 const persist = () => writeSave(localStorage, save);
@@ -204,7 +205,7 @@ function count(shot) {
   if (lead && shot !== lead && shot.kills <= lead.kills && now - leadAt < 350) return;
   lead = shot;
   leadAt = now;
-  hud.combo(shot.kills);
+  counted = true;
 }
 
 function handle(e) {
@@ -320,7 +321,10 @@ function frame(now) {
   for (let i = 0; i < steps; i++) sim.step(dt / steps);
   const events = sim.events;
   sim.events = [];
+  counted = false;
   for (const e of events) handle(e);
+  // A fever pops several orbs a frame; drawing the number once is enough.
+  if (counted) hud.combo(lead.kills);
   scene.update(dt);
   const due = [];
   timers = timers.filter((x) => { x.left -= real; if (x.left > 0) return true; due.push(x); return false; });
