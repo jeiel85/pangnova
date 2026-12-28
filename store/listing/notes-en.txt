@@ -1,3 +1,3 @@
-Fixed the text for a big bomb running off the screen.
-- New since 1.3.0: larger blasts, slower bomb refills, and a bomb back when one takes enough orbs.
-- From stage 3, stages mix it up: fast, tiny, jumbo, dark and bomb-filled.
+Trying a stage again now keeps the same stage type and goal.
+- Fixed awkward line breaks in the message after a lost stage.
+- Lighter screen updates during a fever.

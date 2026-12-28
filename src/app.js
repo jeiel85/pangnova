@@ -105,14 +105,14 @@ function startRun() {
   startStage(1);
 }
 
-function startStage(n) {
+function startStage(n, again = false) {
   mode = 'play';
   timers = [];
   lead = null;
   slow = 0;
   const f = field();
   sim.setAspect(f.w / f.h);
-  sim.startStage(n);
+  sim.startStage(n, again);
   scene.reset();
   layout();
   hud.hide();
@@ -289,8 +289,10 @@ function handle(e) {
       buzz('fail');
       hud.comboOff();
       const alive = e.hearts > 0;
-      hud.banner(t(sim.spec.boss ? 'bossMissed' : 'missed', { n: e.missing }), alive ? t('retry') : '', true);
-      after(1.5, () => (alive ? startStage(sim.stage) : endRun()));
+      const total = sim.spec.boss ? sim.spec.bossHp : sim.spec.target;
+      const short = t(sim.spec.boss ? 'bossMissed' : 'missed', { n: e.missing });
+      hud.banner(e.missing <= total * 0.15 ? `${t('soClose')}<br>${short}` : short, alive ? t('retry') : '', true);
+      after(1.5, () => (alive ? startStage(sim.stage, true) : endRun()));
       break;
     }
     default:

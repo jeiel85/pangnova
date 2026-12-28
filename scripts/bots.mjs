@@ -76,7 +76,7 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
     taps = 0;
     fevers = 0;
     top = 0;
-    sim.startStage(stage);
+    sim.startStage(stage, !won && hearts);
     wait = 1;
   }
   return { log, stage, time, dust: sim.dustEarned(), score: sim.score };

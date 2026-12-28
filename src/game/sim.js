@@ -77,10 +77,11 @@ export class Sim {
     return PERKS[perk].value(this.perks[perk]);
   }
 
-  startStage(n) {
+  // `again`: the same stage after a lost heart, so it keeps its twist and its goal.
+  startStage(n, again = false) {
     this.clearStage();
     this.stage = n;
-    const spec = this.twist(stageSpec(n));
+    const spec = this.twist(stageSpec(n), again);
     this.spec = spec;
     this.time = spec.time;
     this.taps = this.hold;
@@ -103,9 +104,9 @@ export class Sim {
   }
 
   // Rolls what is different about this stage; never the same thing twice in a row.
-  twist(spec) {
-    let id = null;
-    if (!spec.boss && spec.n >= TWIST.from && this.rng() < TWIST.chance) {
+  twist(spec, again) {
+    let id = again ? this.lastTwist : null;
+    if (!again && !spec.boss && spec.n >= TWIST.from && this.rng() < TWIST.chance) {
       const pool = Object.keys(TWISTS).filter((k) => k !== this.lastTwist);
       id = pool[Math.floor(this.rng() * pool.length)];
     }

@@ -198,6 +198,17 @@ test('stages take turns at being different; early and boss stages stay plain', (
   assert.equal(seen.size, 6);
 });
 
+test('a stage tried again keeps its twist and goal', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const sim = stage(8, seed);
+    const { twist, target } = sim.spec;
+    for (let i = 0; i < 3; i++) {
+      sim.startStage(8, true);
+      assert.deepEqual([sim.spec.twist, sim.spec.target], [twist, target]);
+    }
+  }
+});
+
 test('a full gauge starts a fever: endless bombs, stopped clock, then back to normal', () => {
   const sim = stage(1);
   place(sim, []);
