@@ -1,6 +1,14 @@
-# 팡노바 (Pangnova)
+<img src="docs/icon.webp" width="112" align="right" alt="팡노바 아이콘">
+
+# 팡노바 — 한 번 터치 연쇄 폭발 게임
 
 무작위로 떠다니는 공이 모이는 순간을 노려 터뜨리는 세로형 원터치 아케이드 게임입니다. 광고·계정·네트워크 없이 완전 오프라인으로 동작합니다.
+
+**[소개 페이지](https://jeiel85.github.io/pangnova/)** · [개인정보처리방침](https://jeiel85.github.io/pangnova/privacy.html)
+
+| 영어 이름 | 장르 | 기기 | 기술 | 상태 |
+|---|---|---|---|---|
+| Pangnova | 한 번 터치 연쇄 폭발 게임 | Android 8.0 이상 | JavaScript · WebGL2 · Capacitor | 소스 공개, Play 배포 미정 |
 
 ## 규칙
 - 누르면 그 자리가 폭발하고, 폭발에 닿은 공도 폭발합니다. 연쇄가 멀리 갈수록 폭발이 작아져서, 첫 자리를 어디로 고르는지가 중요합니다.
