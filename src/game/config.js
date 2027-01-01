@@ -1,7 +1,7 @@
 // All balance numbers live here. World units: the playfield always has WORLD_AREA
 // square units, so phones and tablets get the same orb density and difficulty.
 export const WORLD_AREA = 313600;
-export const ORB_R = 12;
+export const ORB_R = 15;
 export const BOSS_EVERY = 5;
 
 // Blasts shrink by `fade` with every link of a chain, so where the first bomb lands decides

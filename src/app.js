@@ -71,7 +71,7 @@ function startAttract() {
   sim = new Sim({ aspect: f.w / f.h, seed: newSeed(), lab: { radius: 6 } });
   sim.startStage(9 + Math.floor(Math.random() * 5) * 5 % 4);
   timers = [];
-  scene.reset();
+  scene.reset(sim);
   layout();
   attractTap();
 }
@@ -113,7 +113,7 @@ function startStage(n, again = false) {
   const f = field();
   sim.setAspect(f.w / f.h);
   sim.startStage(n, again);
-  scene.reset();
+  scene.reset(sim);
   layout();
   hud.hide();
   hud.comboOff();
@@ -169,7 +169,6 @@ function act(name, arg) {
       setLang(save.lang);
       document.documentElement.lang = save.lang;
       persist();
-      scene.setWords(list('words'));
       hud.settings(save, __VERSION__);
       break;
     case 'privacy': hud.text(t('privacy'), getLang() === 'ko' ? privacyKo : privacyEn); break;
@@ -305,10 +304,18 @@ function suspense() {
 }
 
 let prev = performance.now();
+const timing = { ms: 0 };
+let manual = false; // dev: captures step the clock themselves
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.min(0.05, (now - prev) / 1000);
   prev = now;
+  const t0 = performance.now();
+  if (!manual) advance(real);
+  timing.ms = performance.now() - t0;
+}
+
+function advance(real) {
   audio.heat = scene.heat;
   audio.tick();
   if (mode === 'pause') { scene.render(sim); return; }
@@ -327,7 +334,7 @@ function frame(now) {
   for (const e of events) handle(e);
   // A fever pops several orbs a frame; drawing the number once is enough.
   if (counted) hud.combo(lead.kills);
-  scene.update(dt);
+  scene.update(dt, sim);
   const due = [];
   timers = timers.filter((x) => { x.left -= real; if (x.left > 0) return true; due.push(x); return false; });
   for (const x of due) x.fn();
@@ -378,7 +385,6 @@ async function boot() {
   applySettings();
   // The word texture needs the display font; fall back to the system font if it fails.
   await document.fonts.load('40px "Black Han Sans"', '팡P').catch((err) => console.warn('Font load failed', err));
-  scene.setWords(list('words'));
   goHome();
   if (Capacitor.isNativePlatform()) Native.addListener('backButton', onBack);
   requestAnimationFrame(frame);
@@ -386,5 +392,5 @@ async function boot() {
 boot();
 
 if (import.meta.env.DEV) {
-  window.__pn = { get sim() { return sim; }, get mode() { return mode; }, scene, save, act, startStage, applySettings, hud, audio };
+  window.__pn = { timing, set manual(v) { manual = v; }, advance, get sim() { return sim; }, get mode() { return mode; }, scene, save, act, startStage, applySettings, hud, audio };
 }

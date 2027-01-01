@@ -10,24 +10,11 @@
 <body>
 <canvas id="game"></canvas>
 <div id="hud" hidden>
-  <div class="bar">
-    <div class="chip" id="hStage"></div>
-    <div class="score"><div id="hScore">0</div><div id="hMult" hidden></div></div>
-    <button class="icon-btn" id="hPause" aria-label="pause"></button>
-  </div>
-  <div class="bar second">
-    <div id="hHearts" class="pips"></div>
-    <div class="meter"><i id="hFill"></i><b id="hGoal"></b></div>
-    <div class="ammo"><div id="hTaps" class="pips"></div><div class="charge"><i id="hCharge"></i></div></div>
-  </div>
-  <div class="bar second">
-    <div id="hTime"></div>
-    <div class="meter gauge"><i id="hFever"></i><b id="hFeverName"></b></div>
-  </div>
+  <div class="left"><div id="hStage"></div><div id="hScore">0</div><div id="hMult" hidden></div></div>
+  <div class="dial"><b id="hGoal"></b><small id="hTime"></small></div>
+  <div class="right"><div id="hHearts"></div><button id="hPause"></button></div>
 </div>
-<div id="combo" aria-hidden="true"><b></b><span></span></div>
 <div id="cheer" aria-hidden="true"></div>
-<div id="hint" hidden></div>
 <div id="banner" role="status" hidden></div>
 <div id="screen" hidden></div>
 <script type="module" src="/src/app.js"></script>
