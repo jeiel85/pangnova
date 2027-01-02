@@ -1,6 +1,6 @@
 // Steps the real game frame by frame and saves pictures, so a moment can be looked at closely.
 // Usage: node scripts/film.mjs <out-prefix> [key=value ...]
-//   stage twist theme seed tap=x,y(0..1) at=0.1,0.25,... w h dpr perks=radius:3,bolt:2 crop=x,y,w,h fever=1 text=57 port=8330
+//   stage twist theme seed tap=x,y(0..1) at=0.1,0.25,... w h dpr perks=radius:3,bolt:2 crop=x,y,w,h fever=1 calm=1 text=57 port=8330
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { withGame } from './browser.mjs';
@@ -17,7 +17,9 @@ await withGame({ width: num('w', 412), height: num('h', 915), dpr: num('dpr', 2)
     Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const now = Date.now();
     Date.now = () => now - (now % 1e9) + Number(o.seed ?? 5) * 1000;
-    if (o.theme) { __pn.save.theme = o.theme; __pn.applySettings(); }
+    if (o.theme) __pn.save.theme = o.theme;
+    __pn.save.calm = Boolean(o.calm);
+    __pn.applySettings();
     if (o.title) return;
     __pn.act('play');
     const perks = Object.fromEntries((o.perks ?? '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, Number(v)]));
