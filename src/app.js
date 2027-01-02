@@ -266,7 +266,7 @@ function handle(e) {
   const pan = e.x === undefined ? 0 : ((e.x / sim.w) * 2 - 1) * 0.7;
   switch (e.type) {
     case 'tap':
-      audio.boom(sim.fever > 0 ? 0.35 : 0.8, pan);
+      audio.boom(sim.fever > 0 ? 0.2 : 0.8, pan);
       buzz('thump', sim.fever > 0 ? 0.35 : 0.85);
       hud.banner(null);
       if (!lead) letter('');

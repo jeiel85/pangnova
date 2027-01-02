@@ -75,7 +75,7 @@ await withGame({ width: w, height: h, dpr, locale: lang === 'ko' ? 'ko-KR' : 'en
   const SCENES = [
     (S) => __until({ n: 9, perks: S, score: 128400 }, ({ live, kills }) => live >= 14 && kills >= 24),
     () => __until({ n: 2, perks: { radius: 2 }, score: 310 }, ({ live, f }) => live >= 5 && f < 30),
-    () => __until({ n: 8, twist: 'dark', perks: { radius: 5, linger: 2 }, score: 41200 }, ({ live, kills }) => live >= 9 && kills >= 12),
+    () => __until({ n: 8, twist: 'dark', perks: { radius: 5, linger: 2 }, score: 41200 }, ({ live, kills }) => live >= 7 && kills >= 10),
     (S) => {
       __deal({ n: 11, theme: 'lava', perks: { ...S, radius: 6, shard: 1, bolt: 2 }, score: 2460000 });
       __pn.sim.addCharge(1e6);
@@ -91,7 +91,7 @@ await withGame({ width: w, height: h, dpr, locale: lang === 'ko' ? 'ko-KR' : 'en
       delete sim.offer;
     },
     (S) => __until({ n: 20, perks: { ...S, radius: 7, bolt: 2 }, score: 84000000, wait: 170 }, ({ sim, live }) => live >= 5 && sim.boss && sim.boss.hp < sim.boss.maxHp * 0.93),
-    (S) => __until({ n: 13, twist: 'jumbo', theme: 'soda', perks: { ...S, radius: 5, bolt: 1 }, score: 7310000 }, ({ live, kills }) => live >= 9 && kills >= 12),
+    (S) => __until({ n: 13, twist: 'jumbo', theme: 'soda', perks: { ...S, radius: 5, bolt: 1 }, score: 7310000 }, ({ live, kills }) => live >= 7 && kills >= 10),
   ];
   const frame = await browser.newPage({ viewport: { width: W, height: H } });
   const font = (f) => readFileSync(`src/fonts/${f}.woff2`).toString('base64');
@@ -108,7 +108,7 @@ await withGame({ width: w, height: h, dpr, locale: lang === 'ko' ? 'ko-KR' : 'en
       img{position:absolute;left:0;top:${cap}px;width:${W}px;height:${H - cap}px;-webkit-mask:linear-gradient(transparent,#000 ${W * 0.05}px)}</style>
       <p>${CAPTION[i]}</p><img src="data:image/png;base64,${png.toString('base64')}">`);
     await frame.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((x) => x.decode())]));
-    await frame.screenshot({ path: `${out}/${i + 1}.png` });
+    await frame.screenshot({ path: `${out}/${i + 1}.jpg`, type: 'jpeg', quality: 93 });
   }
 });
 console.log(`${out} done`);

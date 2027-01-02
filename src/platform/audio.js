@@ -16,7 +16,7 @@ const ARP = [0, null, 2, 1, null, 3, null, 2, 0, null, 3, 1, 2, null, 1, null];
 const BASS = { 0: 1, 3: 0.6, 6: 0.8, 8: 0.9, 11: 0.6, 14: 0.7 };
 // The tune over four bars, in chord tones; it only plays once things heat up.
 const TUNE = { 0: 3, 6: 2, 12: 1, 16: 2, 22: 3, 32: 3, 36: 2, 38: 3, 44: 1, 48: 2, 54: 1, 58: 0 };
-const MUSIC = 0.2;
+const MUSIC = 0.34;
 
 export class Audio {
   constructor() {
@@ -151,6 +151,7 @@ export class Audio {
   boom(v = 1, pan = 0) {
     if (!this.ready) return;
     this.play('boom', { vol: 0.85 * v, rate: 0.96 + Math.random() * 0.08, pan: pan * 0.5, wet: 0.22 });
+    if (v < 0.5) return;
     // The music makes way for the blast and comes back.
     const { gain } = this.duck;
     const t = this.now;
@@ -234,16 +235,17 @@ export class Audio {
     const i = s % 16;
     const to = this.door;
     const accent = i % 4 === 0 ? 1 : 0.7;
-    if (i === 0) for (const [k, n] of chord.slice(0, 3).entries()) this.note('bell', root - 12 + n, { t, vol: 0.055, pan: (k - 1) * 0.5, wet: 0.35, to });
+    if (i === 0) for (const [k, n] of chord.slice(0, 3).entries()) this.note('bell', root - 12 + n, { t, vol: 0.09, pan: (k - 1) * 0.5, wet: 0.35, to });
     const a = ARP[i];
-    if (a !== null && (this.playing || i % 4 === 0)) this.note('pluck', root + chord[a] + (s >= 64 && i > 7 ? 12 : 0), { t, vol: (0.13 + 0.05 * this.heat) * accent, pan: i % 2 ? 0.35 : -0.35, wet: 0.12, to });
+    if (a !== null && (this.playing || i % 4 === 0)) this.note('pluck', root + chord[a] + (s >= 64 && i > 7 ? 12 : 0), { t, vol: (0.22 + 0.07 * this.heat) * accent, pan: i % 2 ? 0.35 : -0.35, wet: 0.12, to });
     if (!this.playing) return;
-    if (i % 4 === 0) this.play('kick', { t, vol: 0.5, to });
+    if (i % 4 === 0) this.play('kick', { t, vol: 0.34, to });
     if (i % 4 === 2) this.play('hat', { t, vol: 0.16, to });
-    if (BASS[i]) this.note('bass', (root < 55 ? root - 12 : root - 24) + chord[0], { t, vol: 0.3 * BASS[i], to });
+    // An octave up from where a bass would sit: phone speakers say nothing below 150 Hz or so.
+    if (BASS[i]) this.note('bass', (root < 55 ? root : root - 12) + chord[0], { t, vol: 0.2 * BASS[i], to });
     if (i % 8 === 4 && (s >= 32 || this.heat > 0.3)) this.play('clap', { t, vol: 0.2, wet: 0.06, to });
     if (this.heat > 0.35 && i % 2) this.play('hat', { t, vol: 0.08, rate: 1.2, to });
     const m = TUNE[s % 64];
-    if (m !== undefined && (this.heat > 0.3 || this.fast)) this.note('bell', root + 12 + chord[m], { t, vol: 0.11, wet: 0.35, to });
+    if (m !== undefined && (this.heat > 0.3 || this.fast)) this.note('bell', root + 12 + chord[m], { t, vol: 0.17, wet: 0.35, to });
   }
 }
