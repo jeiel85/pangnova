@@ -36,6 +36,7 @@ export class Hud {
 
   playing(on) {
     this.el.hud.hidden = !on;
+    this.el.cheer.replaceChildren(); // a shout from the last run has no place on the next screen
     $('hPause').setAttribute('aria-label', t('paused'));
   }
 

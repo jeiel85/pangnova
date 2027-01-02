@@ -554,11 +554,11 @@ export class Sim {
     }
   }
 
-  // The run is over: everything still on the field goes off at once, for show.
+  // The run is over: everything still on the field goes off at once, for show. The player may
+  // have quit mid-blast, and nothing would burn out after this, so the field is cleared.
   leave() {
     for (const o of this.orbs) if (o.birth <= 0) this.events.push({ type: 'pop', orb: o, x: o.x, y: o.y, kind: o.kind === 'water' ? 'normal' : o.kind, color: o.color, chain: 0, gain: 0, shot: null, finale: true });
-    this.orbs = [];
-    this.boss = null;
+    this.clearStage();
     this.phase = 'fail';
   }
 

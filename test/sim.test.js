@@ -352,3 +352,20 @@ test('bosses take turns, and each is open to harm in its own way', () => {
   assert.equal(log.filter((e) => e.type === 'flee').length, 1);
   assert.ok(Math.hypot(runner.boss.x - from.x, runner.boss.y - from.y) > 60);
 });
+
+test('quitting in the middle of a fever leaves no blast, scrap or fever light behind', () => {
+  const sim = new Sim({ seed: 4 });
+  Object.assign(sim.perks, { shard: 4, bolt: 4, radius: 6 });
+  sim.startStage(11);
+  for (let i = 0; i < 60; i++) sim.step(1 / 60);
+  sim.addCharge(1e6);
+  for (let i = 0; i < 20; i++) { sim.tap(sim.w * ((i * 0.37) % 1), sim.h * ((i * 0.61) % 1)); sim.step(1 / 60); }
+  assert.ok(sim.fever > 0 && sim.blasts.length > 0 && sim.orbs.length > 0);
+  const { score, stage, bestShot } = sim;
+  sim.events = [];
+  sim.leave();
+  assert.ok(sim.events.some((e) => e.type === 'pop'), 'the rest goes off for show');
+  for (let i = 0; i < 30; i++) sim.step(1 / 60);
+  assert.deepEqual([sim.phase, sim.fever, sim.blasts.length, sim.shards.length, sim.orbs.length, sim.boss], ['fail', 0, 0, 0, 0, null]);
+  assert.deepEqual([sim.score, sim.stage, sim.bestShot], [score, stage, bestShot]);
+});

@@ -24,6 +24,7 @@ const page = browser.contexts()[0].pages().find((p) => (where === 'chrome' ? p.u
 if (!page) throw new Error('The game page was not found');
 const run = (name, setup) => page.evaluate(async ([name, setup, secs]) => {
   const { scene } = __pn;
+  __pn.save.sound = false; __pn.save.music = false; __pn.save.haptics = false; __pn.applySettings(); // quiet: someone may be near
   __pn.act('play');
   new Function('__pn', setup)(__pn);
   await new Promise((r) => setTimeout(r, 1200));
