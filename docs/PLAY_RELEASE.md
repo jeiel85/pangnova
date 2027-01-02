@@ -30,7 +30,7 @@
 |---|---|
 | 아이콘 512×512 | `store/icon-512.png` |
 | 그래픽 이미지 1024×500 | `store/feature-ko.png`, `store/feature-en.png` |
-| 휴대전화 1080×1920 6장 | `store/screenshots/{ko,en}-phone/` |
-| 태블릿(7·10인치) 1600×2560 6장 | `store/screenshots/{ko,en}-tablet/` |
+| 휴대전화 1080×1920 7장(JPEG) | `store/screenshots/{ko,en}-phone/` |
+| 태블릿(7·10인치) 1600×2560 7장(JPEG) | `store/screenshots/{ko,en}-tablet/` |
 | 등록정보 글 | `store/listing/ko-KR.md`, `en-US.md` |
 | 출시 노트 | `store/listing/notes-ko.txt`, `notes-en.txt` |

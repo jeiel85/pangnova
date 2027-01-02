@@ -1,169 +1,251 @@
-// All sound is synthesised, so there are no audio files to license or load.
-const PENTA = [0, 2, 4, 7, 9];
-const ROOT = 261.63;
-const CHORDS = [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [-5, -1, 2]]; // C Am F G
-const STEP = 60 / 126 / 4;
+// Mixer, effects and music. Instruments come from instruments.js.
+// A longer chain does not get louder: each burst steps back a little while the room, a low
+// wind and the melody open up behind it.
+import { drums, effects, keys, pops, room, toBuffer } from './instruments.js';
+
+const MINOR = [0, 3, 5, 7, 10];
+const MAJOR = [0, 2, 4, 7, 9];
+// One band per theme. `root` is a MIDI note; chords count from it.
+const BAND = {
+  night: { bpm: 112, root: 57, scale: MINOR, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 10]] },
+  comic: { bpm: 126, root: 60, scale: MAJOR, chords: [[0, 4, 7, 9], [5, 9, 12, 16], [-3, 0, 4, 7], [-5, -1, 2, 5]] },
+  soda: { bpm: 104, root: 62, scale: MAJOR, chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [2, 5, 9, 12]] },
+  lava: { bpm: 108, root: 52, scale: MINOR, chords: [[0, 3, 7, 12], [1, 5, 8, 13], [0, 3, 7, 12], [-2, 2, 5, 10]] },
+};
+const ARP = [0, null, 2, 1, null, 3, null, 2, 0, null, 3, 1, 2, null, 1, null];
+const BASS = { 0: 1, 3: 0.6, 6: 0.8, 8: 0.9, 11: 0.6, 14: 0.7 };
+// The tune over four bars, in chord tones; it only plays once things heat up.
+const TUNE = { 0: 3, 6: 2, 12: 1, 16: 2, 22: 3, 32: 3, 36: 2, 38: 3, 44: 1, 48: 2, 54: 1, 58: 0 };
+const MUSIC = 0.34;
 
 export class Audio {
   constructor() {
     this.ctx = null;
     this.sound = true;
     this.music = true;
+    this.band = BAND.night;
+    this.chain = 0; // 0..1, how big the running chain is
     this.heat = 0;
-    this.playing = false;
+    this.playing = false; // false: only the quiet layer, for menus
+    this.fast = false; // fever
+    this.hush = false; // slow motion or a menu: the music moves into the next room
     this.nextPop = 0;
+    this.lastZap = -1;
     this.step = 0;
     this.nextStep = 0;
-    this.fast = false;
+    this.at = null; // set by the sound check to schedule without a running clock
+    const all = { ...pops(), ...effects(), ...keys(), ...drums() };
+    this.bank = Object.fromEntries(Object.entries(all).map(([k, d]) => [k, toBuffer([d])]));
+    this.room = room();
   }
+
+  set theme(id) { this.band = BAND[id]; }
 
   // Browsers only start audio after a touch, so this runs on the first pointer event.
   unlock() {
-    if (!this.ctx) {
-      const ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.ctx = ctx;
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -14;
-      limiter.ratio.value = 8;
-      limiter.connect(ctx.destination);
-      this.fx = ctx.createGain();
-      this.bgm = ctx.createGain();
-      this.fx.connect(limiter);
-      this.bgm.connect(limiter);
-      const len = ctx.sampleRate;
-      this.noise = ctx.createBuffer(1, len, len);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      this.apply();
-    }
+    if (!this.ctx) this.build(new AudioContext({ latencyHint: 'interactive' }));
     if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
+  }
+
+  build(ctx) {
+    this.ctx = ctx;
+    const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -9;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 14;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.16;
+    const out = gain(0.86, ctx.destination);
+    limiter.connect(out);
+    this.fx = gain(1, limiter);
+    const hall = ctx.createConvolver();
+    // A convolver only takes the rate of its context, whatever the device runs at.
+    hall.buffer = toBuffer(this.room, ctx.sampleRate);
+    this.send = gain(1, hall);
+    this.wet = gain(0.8, this.fx);
+    hall.connect(this.wet);
+    this.door = ctx.createBiquadFilter();
+    this.door.type = 'lowpass';
+    this.door.frequency.value = 16000;
+    this.bgm = gain(MUSIC, limiter);
+    this.duck = gain(1, this.bgm);
+    this.door.connect(this.duck);
+    // The wind under a long chain: a low hum and soft noise, always running, usually at zero.
+    this.wind = gain(0, this.fx);
+    const hum = ctx.createOscillator();
+    hum.frequency.value = 65; // about as low as a phone can still be felt
+    hum.connect(gain(0.5, this.wind));
+    hum.start();
+    const breeze = ctx.createBufferSource();
+    breeze.buffer = hall.buffer;
+    breeze.loop = true;
+    breeze.loopStart = 0.02;
+    breeze.loopEnd = 0.16;
+    const dark = ctx.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.frequency.value = 340;
+    breeze.connect(dark).connect(gain(1.4, this.wind));
+    breeze.start();
+    this.apply();
   }
 
   apply() {
     if (!this.ctx) return;
-    this.fx.gain.value = this.sound ? 0.8 : 0;
-    this.bgm.gain.value = this.music ? 0.32 : 0;
+    this.fx.gain.value = this.sound ? 1 : 0;
+    this.bgm.gain.value = this.music ? MUSIC : 0;
   }
 
   suspend() { this.ctx?.suspend(); }
 
   resume() { this.ctx?.resume(); }
 
-  tone(out, type, f0, f1, t, dur, vol) {
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(out);
-    o.start(t);
-    o.stop(t + dur + 0.02);
+  get now() { return this.at ?? this.ctx.currentTime; }
+
+  get ready() { return this.sound && (this.at !== null || this.ctx?.state === 'running'); }
+
+  play(name, { t = this.now, vol = 1, rate = 1, pan = 0, wet = 0, to = this.fx } = {}) {
+    const { ctx } = this;
+    const s = ctx.createBufferSource();
+    s.buffer = this.bank[name];
+    s.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    s.connect(g);
+    let end = g;
+    if (pan) {
+      end = ctx.createStereoPanner();
+      end.pan.value = pan;
+      g.connect(end);
+    }
+    end.connect(to);
+    if (wet > 0) {
+      const w = ctx.createGain();
+      w.gain.value = wet;
+      end.connect(w).connect(this.send);
+    }
+    s.start(t);
   }
 
-  hiss(out, type, freq, t, dur, vol) {
-    const s = this.ctx.createBufferSource();
-    const f = this.ctx.createBiquadFilter();
-    const g = this.ctx.createGain();
-    s.buffer = this.noise;
-    f.type = type;
-    f.frequency.value = freq;
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f).connect(g).connect(out);
-    s.start(t, Math.random() * 0.5, dur + 0.02);
-  }
+  note(name, midi, options) { this.play(name, { ...options, rate: 2 ** ((midi - 69) / 12) }); }
 
-  get ready() { return this.sound && this.ctx?.state === 'running'; }
-
-  // Each pop is one note higher; long chains keep cycling through the top octave.
-  pop(chain, kind) {
+  // Each orb of one bomb is a note higher than the last; past the top the tune circles there.
+  pop(kills, kind, stuff = 'jelly', pan = 0) {
     if (!this.ready) return;
-    const now = this.ctx.currentTime;
+    const { now } = this;
     if (this.nextPop > now + 0.12) return; // too many at once: skip instead of lagging behind
     const t = Math.max(now, this.nextPop);
-    this.nextPop = t + 0.024;
-    const i = chain < 16 ? chain : 11 + (chain % 5);
-    const f = ROOT * 2 ** ((PENTA[i % 5] + 12 * Math.floor(i / 5)) / 12);
-    this.tone(this.fx, 'triangle', f, f * 1.01, t, 0.16, 0.34);
-    this.tone(this.fx, 'sine', f * 0.5, f * 0.25, t, 0.09, 0.3);
-    this.hiss(this.fx, 'highpass', 2600, t, 0.045, 0.16);
-    if (kind === 'gold') {
-      this.tone(this.fx, 'square', 1568, 1568, t, 0.07, 0.09);
-      this.tone(this.fx, 'square', 2093, 2093, t + 0.07, 0.22, 0.09);
-    }
-    if (kind === 'bomb') this.boom(0.6);
-    if (kind === 'bolt') this.hiss(this.fx, 'bandpass', 3800, t, 0.18, 0.4);
+    this.nextPop = t + 0.026;
+    const far = Math.min(1, kills / 32);
+    const i = kills < 15 ? kills - 1 : 10 + (kills % 5);
+    const { scale, root } = this.band;
+    const midi = root + 12 + scale[((i % 5) + 5) % 5] + 12 * Math.floor(Math.max(0, i) / 5);
+    const soft = 1 / Math.sqrt(1 + kills / 7);
+    this.play(stuff, { t, vol: 0.62 * soft, rate: 0.92 + 0.012 * Math.min(kills, 24) + Math.random() * 0.1, pan, wet: 0.10 + 0.34 * far });
+    this.note('mallet', midi, { t, vol: 0.34 * (0.55 + 0.45 * soft), pan: pan * 0.6, wet: 0.16 + 0.42 * far });
+    if (kind === 'gold') this.note('bell', midi + 12, { t, vol: 0.13, pan, wet: 0.3 });
+    if (kind === 'bomb') this.play('boom', { t, vol: 0.5, rate: 1.25, pan, wet: 0.2 });
+    if (kind === 'giant') this.play('boom', { t, vol: 0.9, rate: 0.8, pan, wet: 0.5 });
   }
 
-  boom(v = 1) {
+  boom(v = 1, pan = 0) {
     if (!this.ready) return;
-    const t = this.ctx.currentTime;
-    this.tone(this.fx, 'sine', 170, 32, t, 0.5, 0.9 * v);
-    this.hiss(this.fx, 'lowpass', 900, t, 0.38, 0.6 * v);
+    this.play('boom', { vol: 0.85 * v, rate: 0.96 + Math.random() * 0.08, pan: pan * 0.5, wet: 0.22 });
+    if (v < 0.5) return;
+    // The music makes way for the blast and comes back.
+    const { gain } = this.duck;
+    const t = this.now;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(0.35, t, 0.008);
+    gain.setTargetAtTime(1, t + 0.09, 0.16);
   }
 
-  crack() { if (this.ready) this.tone(this.fx, 'square', 420, 180, this.ctx.currentTime, 0.05, 0.08); }
-
-  click() { if (this.ready) this.tone(this.fx, 'triangle', 660, 990, this.ctx.currentTime, 0.07, 0.25); }
-
-  arp(notes, gap, type = 'square', vol = 0.12) {
+  run(notes, gap, { voice = 'bell', vol = 0.2, wet = 0.35, up = 12 } = {}) {
     if (!this.ready) return;
-    notes.forEach((n, i) => {
-      const f = ROOT * 2 ** (n / 12);
-      this.tone(this.fx, type, f, f, this.ctx.currentTime + i * gap, 0.22, vol);
-    });
+    notes.forEach((n, i) => this.note(voice, this.band.root + up + n, { t: this.now + i * gap, vol, wet, pan: (i / Math.max(1, notes.length - 1) - 0.5) * 0.7 }));
   }
 
-  goal() { this.boom(0.8); this.arp([12, 16, 19, 24, 28, 31], 0.055); }
+  // The n-th step of the theme's scale, in semitones.
+  tone(n) { return this.band.scale[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5); }
 
-  reload() { if (this.ready) this.tone(this.fx, 'triangle', 520, 780, this.ctx.currentTime, 0.05, 0.12); }
+  up(from, count) { return Array.from({ length: count }, (_, i) => this.tone(from + i)); }
 
-  fever() { this.boom(0.9); this.arp([12, 16, 19, 24, 19, 24, 28, 31, 36], 0.05, 'square', 0.14); }
+  click() { if (this.ready) this.play('jelly', { vol: 0.3, rate: 1.35 }); }
 
-  surprise() { this.arp([24, 19, 24, 31], 0.06, 'square', 0.12); }
+  card() { if (this.ready) this.play('jelly', { vol: 0.5, rate: 0.9 }); this.run([0, 7, 12], 0.05); }
 
-  second() { if (this.ready) this.tone(this.fx, 'square', 880, 880, this.ctx.currentTime, 0.06, 0.1); }
+  crack(pan = 0) { if (this.ready) this.play('metal', { vol: 0.26, rate: 1.1 + Math.random() * 0.2, pan, wet: 0.12 }); }
 
-  splash() {
-    if (!this.ready) return;
-    const t = this.ctx.currentTime;
-    this.hiss(this.fx, 'bandpass', 1100, t, 0.3, 0.7);
-    this.tone(this.fx, 'sine', 620, 140, t, 0.24, 0.4);
+  block(pan = 0) { if (this.ready) this.play('clank', { vol: 0.5, rate: 0.95 + Math.random() * 0.1, pan, wet: 0.2 }); }
+
+  empty() { if (this.ready) this.play('wood', { vol: 0.35, rate: 0.6 }); }
+
+  zap(pan = 0) {
+    if (!this.ready || this.now - this.lastZap < 0.045) return; // a storm of bolts is one crackle
+    this.lastZap = this.now;
+    this.play('zap', { vol: 0.24, rate: 0.9 + Math.random() * 0.3, pan, wet: 0.15 });
   }
 
-  block() { if (this.ready) this.tone(this.fx, 'square', 1250, 900, this.ctx.currentTime, 0.06, 0.1); }
+  splash(pan = 0) { if (this.ready) this.play('splash', { vol: 0.6, pan, wet: 0.2 }); }
 
-  crown() { this.arp([12, 16, 19, 24, 31], 0.045, 'square', 0.14); }
+  flee(pan = 0) { if (this.ready) this.play('whoosh', { vol: 0.6, pan, wet: 0.25 }); }
 
-  clear() { this.arp([12, 19, 24, 28, 31, 36], 0.075, 'triangle', 0.3); }
+  reload() { if (this.ready) this.play('wood', { vol: 0.24, rate: 1.5 }); }
 
-  fail() { this.arp([7, 4, 0, -5], 0.13, 'triangle', 0.35); }
+  second() { if (this.ready) this.play('wood', { vol: 0.5 }); }
 
-  card() { this.arp([12, 16, 24], 0.05, 'triangle', 0.3); }
+  big() { this.run(this.up(5, 4), 0.05, { vol: 0.17 }); }
+
+  crown() { this.run(this.up(5, 6), 0.045, { vol: 0.17 }); }
+
+  surprise() { this.run([12, 19, 24], 0.09, { vol: 0.16 }); if (this.ready) this.play('whoosh', { vol: 0.35 }); }
+
+  fever() { this.boom(1); if (this.ready) this.play('riser', { vol: 0.3, wet: 0.3 }); this.run(this.up(0, 11), 0.045, { vol: 0.15 }); }
+
+  goal() { this.boom(0.8); this.run([0, 7, 12, 19, 24], 0.06, { vol: 0.18, wet: 0.5 }); }
+
+  clear() { this.run([0, 7, 12, 16 - (this.band.scale === MINOR ? 1 : 0), 24], 0.085, { vol: 0.2, wet: 0.6 }); }
+
+  fail() { this.run([7, 3, 0, -5], 0.15, { voice: 'mallet', vol: 0.34, up: 0, wet: 0.5 }); }
 
   // Called every frame; schedules a little ahead so the beat survives slow frames.
   tick() {
-    if (!this.music || !this.playing || this.ctx?.state !== 'running') return;
+    if (this.ctx?.state !== 'running') return;
     const now = this.ctx.currentTime;
+    this.settle(now);
+    if (!this.music) return;
     if (this.nextStep < now) this.nextStep = now + 0.03;
-    while (this.nextStep < now + 0.18) {
-      this.beat(this.step, this.nextStep);
-      this.step = (this.step + 1) % 64;
-      this.nextStep += this.fast ? STEP * 0.78 : STEP;
-    }
+    while (this.nextStep < now + 0.18) this.advance();
+  }
+
+  settle(t) {
+    this.wind.gain.setTargetAtTime(0.24 * this.chain, t, this.chain > 0.2 ? 0.12 : 0.5);
+    this.door.frequency.setTargetAtTime(this.hush ? 620 : 16000, t, 0.09);
+  }
+
+  advance() {
+    this.beat(this.step, this.nextStep);
+    this.step = (this.step + 1) % 128;
+    this.nextStep += 60 / (this.band.bpm * (this.fast ? 1.14 : 1)) / 4;
   }
 
   beat(s, t) {
-    const chord = CHORDS[s >> 4];
+    const { root, chords } = this.band;
+    const chord = chords[(s >> 4) % 4];
     const i = s % 16;
-    const f = (n) => ROOT * 2 ** (n / 12);
-    if (i % 4 === 0) this.tone(this.bgm, 'sine', 140, 44, t, 0.2, 0.9);
-    if (i % 4 === 2) this.hiss(this.bgm, 'highpass', 7000, t, 0.05, 0.25);
-    if (i % 8 === 4) this.hiss(this.bgm, 'bandpass', 1900, t, 0.12, 0.45);
-    if ([0, 3, 6, 10, 12, 14].includes(i)) this.tone(this.bgm, 'triangle', f(chord[0] - 24), f(chord[0] - 24), t, 0.16, 0.7);
-    if (i % 2 === 0) this.tone(this.bgm, 'square', f(chord[(i / 2) % 3] + 12), f(chord[(i / 2) % 3] + 12), t, 0.09, 0.05 + this.heat * 0.09);
-    if (this.heat > 0.5 && i % 2) this.hiss(this.bgm, 'highpass', 9000, t, 0.03, 0.2);
+    const to = this.door;
+    const accent = i % 4 === 0 ? 1 : 0.7;
+    if (i === 0) for (const [k, n] of chord.slice(0, 3).entries()) this.note('bell', root - 12 + n, { t, vol: 0.09, pan: (k - 1) * 0.5, wet: 0.35, to });
+    const a = ARP[i];
+    if (a !== null && (this.playing || i % 4 === 0)) this.note('pluck', root + chord[a] + (s >= 64 && i > 7 ? 12 : 0), { t, vol: (0.22 + 0.07 * this.heat) * accent, pan: i % 2 ? 0.35 : -0.35, wet: 0.12, to });
+    if (!this.playing) return;
+    if (i % 4 === 0) this.play('kick', { t, vol: 0.34, to });
+    if (i % 4 === 2) this.play('hat', { t, vol: 0.16, to });
+    // An octave up from where a bass would sit: phone speakers say nothing below 150 Hz or so.
+    if (BASS[i]) this.note('bass', (root < 55 ? root : root - 12) + chord[0], { t, vol: 0.2 * BASS[i], to });
+    if (i % 8 === 4 && (s >= 32 || this.heat > 0.3)) this.play('clap', { t, vol: 0.2, wet: 0.06, to });
+    if (this.heat > 0.35 && i % 2) this.play('hat', { t, vol: 0.08, rate: 1.2, to });
+    const m = TUNE[s % 64];
+    if (m !== undefined && (this.heat > 0.3 || this.fast)) this.note('bell', root + 12 + chord[m], { t, vol: 0.17, wet: 0.35, to });
   }
 }

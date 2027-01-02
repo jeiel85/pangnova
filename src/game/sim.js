@@ -3,7 +3,7 @@
 import { createRng } from './rng.js';
 import {
   AMMO, BLAST, COMBO_TIME, FEVER, FUSE_LEVEL, FUSIONS, LAB, ORB_R, PERKS, RARITIES, SINGLE_LEVEL,
-  SPAWN, SURPRISE, TWIST, TWISTS, WATER_REACH, WORLD_AREA, stageSpec,
+  BOSSES, SPAWN, SURPRISE, TWIST, TWISTS, WATER_REACH, WORLD_AREA, stageSpec,
 } from './config.js';
 
 const TAU = Math.PI * 2;
@@ -17,15 +17,16 @@ const BOSS_COOLDOWN = 0.12;
 
 const next = (from) => ({ link: from.link + 1, shot: from.shot });
 
-export function worldSize(aspect) {
+export function worldSize(aspect, area = WORLD_AREA) {
   const a = Math.min(2.4, Math.max(0.38, aspect));
-  const w = Math.sqrt(WORLD_AREA * a);
-  return { w, h: WORLD_AREA / w };
+  const w = Math.sqrt(area * a);
+  return { w, h: area / w };
 }
 
 export class Sim {
-  constructor({ aspect = 0.5, seed = 1, lab = {} } = {}) {
+  constructor({ aspect = 0.5, seed = 1, lab = {}, area = WORLD_AREA } = {}) {
     this.rng = createRng(seed);
+    this.area = area;
     this.setAspect(aspect);
     this.lab = { radius: 0, heart: 0, head: 0, dust: 0, ...lab };
     this.perks = Object.fromEntries(Object.keys(PERKS).map((k) => [k, 0]));
@@ -36,7 +37,7 @@ export class Sim {
     this.totalPops = 0;
     this.bestShot = 0; // most orbs taken by one bomb, fevers aside
     this.stage = 0;
-    this.lastTwist = null;
+    this.lastTwists = [];
     this.events = [];
     this.phase = 'idle';
     this.feverGap = 0;
@@ -48,7 +49,7 @@ export class Sim {
   }
 
   setAspect(aspect) {
-    const { w, h } = worldSize(aspect);
+    const { w, h } = worldSize(aspect, this.area);
     this.w = w;
     this.h = h;
   }
@@ -86,10 +87,11 @@ export class Sim {
     this.time = spec.time;
     this.taps = this.hold;
     if (spec.boss) {
+      const { size, speed } = BOSSES[spec.boss];
       this.boss = {
-        x: this.w / 2, y: this.h / 2, r: Math.min(58, 40 + n), hp: spec.bossHp,
-        maxHp: spec.bossHp, vx: 26, vy: 19, hurt: 0, cool: 0,
-        gap: spec.shieldGap, angle: this.rng() * TAU, spin: 0.55 + Math.min(0.5, n * 0.015), rage: 0,
+        kind: spec.boss, x: this.w / 2, y: this.h / 2, r: Math.min(58, 40 + n) * size, hp: spec.bossHp,
+        maxHp: spec.bossHp, vx: 26 * speed, vy: 19 * speed, hurt: 0, cool: 0,
+        gap: spec.shieldGap, angle: this.rng() * TAU, spin: 0.55 + Math.min(0.5, n * 0.015), rage: 0, beat: 0,
       };
     }
     for (let i = 0; i < this.crowd; i++) this.orbs.push(this.makeOrb(spec));
@@ -105,16 +107,25 @@ export class Sim {
 
   // Rolls what is different about this stage; never the same thing twice in a row.
   twist(spec, again) {
-    let id = again ? this.lastTwist : null;
+    let ids = again ? this.lastTwists : [];
     if (!again && !spec.boss && spec.n >= TWIST.from && this.rng() < TWIST.chance) {
-      const pool = Object.keys(TWISTS).filter((k) => k !== this.lastTwist);
-      id = pool[Math.floor(this.rng() * pool.length)];
+      const draw = (pool) => pool[Math.floor(this.rng() * pool.length)];
+      const first = draw(Object.keys(TWISTS).filter((k) => k !== this.lastTwists[0]));
+      ids = [first];
+      if (spec.n >= TWIST.pairFrom && this.rng() < TWIST.pairChance) {
+        ids.push(draw(Object.keys(TWISTS).filter((k) => k !== first && !TWIST.never.some((p) => p.includes(k) && p.includes(first)))));
+      }
     }
-    this.lastTwist = id;
-    const { count = 1, speed = 1, size = 1, bomb = 0, target = 1 } = TWISTS[id] ?? {};
+    this.lastTwists = ids;
+    const all = { count: 1, speed: 1, size: 1, bomb: 0, target: 1 };
+    for (const id of ids) {
+      const { bomb = 0, ...times } = TWISTS[id];
+      all.bomb += bomb;
+      for (const k of Object.keys(times)) all[k] *= times[k];
+    }
     return {
-      ...spec, twist: id, size, bomb,
-      count: Math.round(spec.count * count), speed: spec.speed * speed, target: Math.round(spec.target * target),
+      ...spec, twists: ids, size: all.size, bomb: all.bomb,
+      count: Math.round(spec.count * all.count), speed: spec.speed * all.speed, target: Math.round(spec.target * all.target),
     };
   }
 
@@ -224,7 +235,8 @@ export class Sim {
   }
 
   step(dt) {
-    if (this.phase === 'idle' || this.phase === 'clear' || this.phase === 'fail') return;
+    if (this.phase === 'idle' || this.phase === 'clear') return;
+    if (this.phase === 'fail') { this.moveOrbs(dt); return; } // what got away wanders on
     if (this.phase === 'play') this.stepClock(dt);
     this.moveOrbs(dt);
     this.stepBlasts(dt);
@@ -327,6 +339,8 @@ export class Sim {
       this.boss.hurt = Math.max(0, this.boss.hurt - dt * 4);
       this.boss.cool = Math.max(0, this.boss.cool - dt);
       this.boss.angle = (this.boss.angle + this.boss.spin * dt) % TAU;
+      if (this.boss.kind === 'iris') this.stepIris(dt);
+      if (this.boss.dash > 0) this.stepDash(dt);
       this.bounce(this.boss, this.boss.r);
     }
   }
@@ -448,7 +462,7 @@ export class Sim {
     if (shot) shot.kills += 1;
     const gain = this.addScore(o.kind === 'gold' ? 5 * (jackpot ? FUSIONS.jackpot.score : 1) : 1);
     this.events.push({
-      type: 'pop', x: o.x, y: o.y, kind: o.kind, color: o.color, chain: this.chain, gain, shot,
+      type: 'pop', orb: o, x: o.x, y: o.y, kind: o.kind, color: o.color, chain: this.chain, gain, shot,
       finale: !shot,
     });
     if (!this.spec.boss && this.popped === this.spec.target) this.events.push({ type: 'goal' });
@@ -540,9 +554,51 @@ export class Sim {
     }
   }
 
-  // The shield covers the boss except for one turning gap.
+  // The run is over: everything still on the field goes off at once, for show. The player may
+  // have quit mid-blast, and nothing would burn out after this, so the field is cleared.
+  leave() {
+    for (const o of this.orbs) if (o.birth <= 0) this.events.push({ type: 'pop', orb: o, x: o.x, y: o.y, kind: o.kind === 'water' ? 'normal' : o.kind, color: o.color, chain: 0, gain: 0, shot: null, finale: true });
+    this.clearStage();
+    this.phase = 'fail';
+  }
+
+  // The iris boss opens its shield all the way and shuts it again; anger makes it quicker.
+  stepIris(dt) {
+    const { boss } = this;
+    const { open, shut, slide } = BOSSES.iris;
+    const pace = 1 + boss.rage * 0.22;
+    boss.beat = (boss.beat + dt * pace) % (open + shut);
+    const t = boss.beat;
+    const k = t < open ? Math.min(1, t / slide, (open - t) / slide) : 0;
+    boss.gap = TAU * k;
+  }
+
+  // The runner is never where it was hit.
+  stepDash(dt) {
+    const { boss } = this;
+    const step = Math.min(dt, boss.dash) / boss.dash;
+    boss.x += (boss.tx - boss.x) * step;
+    boss.y += (boss.ty - boss.y) * step;
+    boss.dash -= dt;
+  }
+
+  flee() {
+    const { boss } = this;
+    let far = -1;
+    for (let i = 0; i < 6; i++) {
+      const x = boss.r + this.rng() * (this.w - boss.r * 2);
+      const y = boss.r + this.rng() * (this.h - boss.r * 2);
+      const d = Math.hypot(x - boss.x, y - boss.y);
+      if (d > far) { far = d; boss.tx = x; boss.ty = y; }
+    }
+    boss.dash = BOSSES.runner.dash;
+    this.events.push({ type: 'flee', x: boss.x, y: boss.y, tx: boss.tx, ty: boss.ty });
+  }
+
+  // The shield covers the boss except for one gap.
   shielded(x, y) {
     const { boss } = this;
+    if (boss.kind === 'runner') return false;
     let d = Math.atan2(y - boss.y, x - boss.x) - boss.angle;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     return Math.abs(d) > boss.gap / 2;
@@ -565,6 +621,8 @@ export class Sim {
     this.events.push({ type: 'bossHit', x, y, hp: boss.hp, gain, chain: this.chain });
     if (boss.hp > 0) {
       if (boss.rage < 2 && boss.hp <= (boss.maxHp * (2 - boss.rage)) / 3) this.enrage();
+      boss.taken = (boss.taken ?? 0) + 1;
+      if (boss.kind === 'runner' && boss.taken % BOSSES.runner.hits === 0) this.flee();
       return;
     }
     this.boss = null;

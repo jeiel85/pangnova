@@ -64,7 +64,7 @@ export function playRun(seed, bot, { hearts = false, stages = 30 } = {}) {
     sim.events.length = 0;
     if (sim.phase !== 'clear' && sim.phase !== 'fail') continue;
     const won = sim.phase === 'clear';
-    log.push({ stage, won, sec: time - began, taps, fevers, popped: sim.popped, clock: sim.time / sim.spec.time, twist: sim.spec.twist, shot: top });
+    log.push({ stage, won, sec: time - began, taps, fevers, popped: sim.popped, clock: sim.time / sim.spec.time, twists: sim.spec.twists, boss: sim.spec.boss, shot: top });
     if (hearts && !won && sim.hearts <= 0) break;
     if (won || !hearts) {
       const cards = sim.offer();
