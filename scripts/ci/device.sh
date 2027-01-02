@@ -20,6 +20,22 @@ alive() {
   front || fail "$1: the app is not in front"
 }
 
+# A paused game is a still picture, a running one never is. Without a GPU a frame takes a second or two and a key
+# is answered late, so wait for the change and say how long it took.
+still() {
+  local a b
+  a=$(adbt 30 exec-out screencap -p | md5sum); sleep 2; b=$(adbt 30 exec-out screencap -p | md5sum)
+  [ "$a" = "$b" ]
+}
+wait_for() { # paused|running, what was done
+  local from=$SECONDS
+  while [ $((SECONDS - from)) -lt 30 ]; do
+    if still; then [ "$1" = paused ] && { echo "$2: paused after $((SECONDS - from))s"; return 0; }
+    else [ "$1" = running ] && { echo "$2: running after $((SECONDS - from))s"; return 0; }; fi
+  done
+  shot "not-$1"; fail "$2: not $1 after 30s"
+}
+
 adbt 120 wait-for-device || fail "no emulator"
 timeout 900 adb logcat -v threadtime > device/logcat.txt 2>&1 &
 trap 'kill %1 2> /dev/null' EXIT
@@ -41,11 +57,12 @@ shot 3-play; alive "tapping"
 adbt 30 shell dumpsys vibrator_manager > device/vibrator.txt
 echo "vibrations from the app: $(grep -c "$PKG" device/vibrator.txt), device vibrators: $(grep -m1 -i "mVibratorIds\|VibratorIds" device/vibrator.txt | tr -d ' \r')"
 
-adbt 30 shell input keyevent BACK; sleep 3; shot 4-back-pauses; alive "back key"
+wait_for running "tapping"
+adbt 30 shell input keyevent BACK; wait_for paused "back key"; shot 4-back-pauses; alive "back key"
 adbt 30 shell input keyevent HOME; sleep 3
 [ "$(pid)" = "$first" ] || fail "home: the app died"
-adbt 90 shell am start -W -n "$PKG/.MainActivity" > /dev/null; sleep 5; shot 5-returned; alive "coming back"
-adbt 30 shell input keyevent BACK; sleep 2; adbt 30 shell input tap 270 600; sleep 1; shot 6-resumed; alive "resuming"
+adbt 90 shell am start -W -n "$PKG/.MainActivity" > /dev/null; sleep 5; wait_for paused "coming back"; shot 5-returned; alive "coming back"
+adbt 30 shell input keyevent BACK; wait_for running "back key again"; adbt 30 shell input tap 270 600; sleep 1; shot 6-resumed; alive "resuming"
 
 grep -qaE "FATAL EXCEPTION|ANR in $PKG" device/logcat.txt && grep -qaE "Process: $PKG|ANR in $PKG" device/logcat.txt && fail "the log has a crash"
 echo "passed"

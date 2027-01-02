@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { api-level: [32, 35] } # the lowest one we support, and a recent one
+      matrix: { api-level: [32, 35, 36] } # the lowest one we support; 36 is where back works differently for us (target SDK 36+)
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
