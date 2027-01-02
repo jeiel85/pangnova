@@ -27,7 +27,7 @@ await withGame({ width: SIZE.w, height: SIZE.h, dpr: SIZE.dpr, locale: lang === 
     __pn.sim.score = score;
     for (let i = 0; i < 500; i++) {
       __pn.startStage(n);
-      if (__pn.sim.spec.twist === twist) return;
+      if (__pn.sim.spec.twists.join('+') === (twist ?? '')) return;
     }
     throw new Error(`Stage ${n} never came up as ${twist}`);
   }, [n, perks, theme, score, twist]);

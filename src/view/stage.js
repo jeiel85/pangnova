@@ -13,6 +13,8 @@ const MAX_PARTS = 520;
 const GROW = 0.2;
 const SHRINK = 0.18;
 const WARM = [1, 0.93, 0.78];
+const BOSS = { shield: 0, iris: 1, runner: 2 };
+const BOSS_GLOW = { shield: [1, 0.36, 0.16], iris: [0.62, 0.30, 1], runner: [0.25, 1, 0.45] };
 const rand = (a, b) => a + Math.random() * (b - a);
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
@@ -150,6 +152,11 @@ export class Stage {
         break;
       case 'echo':
         this.ring(e.x, e.y, R * 1.5, ICE, 0.4, 0.12);
+        break;
+      case 'flee':
+        this.wave.kick(e.x, e.y, 70, 170);
+        this.ring(e.x, e.y, 110, BOSS_GLOW.runner, 0.4, 0.14);
+        for (let i = 1; i < 7; i++) this.flare(e.x + ((e.tx - e.x) * i) / 7, e.y + ((e.ty - e.y) * i) / 7, 60, BOSS_GLOW.runner, 0.16 + i * 0.05);
         break;
       case 'bossHit':
         this.wave.kick(e.x, e.y, 40, 130);
@@ -316,7 +323,7 @@ export class Stage {
     }
     for (const a of this.arcs) this.light(R.lights, (a.x + a.tx) / 2, (a.y + a.ty) / 2, 0, 90, ICE, 0.7 * (a.life / a.max), 0);
 
-    const night = sim.spec?.twist === 'dark' && sim.phase === 'play' ? 1 : 0;
+    const night = sim.spec?.twists.includes('dark') && sim.phase === 'play' ? 1 : 0;
     this.dark = (this.dark ?? 0) + (night - (this.dark ?? 0)) * 0.08;
     const lamp = 1 - 0.80 * this.dim;
     const dim = (1 - 0.72 * this.dark * (1 - this.open)) * lamp;
@@ -423,15 +430,16 @@ export class Stage {
     const e = 0.12;
     const watch = this.watch;
     body.gx += ((watch ? Math.sign(watch.x - b.x) * 0.7 : 0) - body.gx) * e;
-    this.light(R.lights, b.x, b.y, 0, b.r * 4.2, mix(EMBER, this.look.candy[0], 0.5), 0.55 + 0.5 * b.hurt, 0);
+    this.light(R.lights, b.x, b.y, 0, b.r * 4.2, BOSS_GLOW[b.kind], 0.55 + 0.5 * b.hurt, 0);
     this.fx(R.under, SHAPE.shadow, b.x + 9, b.y + 15, b.r * 2.1, b.r * 2, 0, WHITE, 0.75);
     let i = R.orbs.next();
     if (i < 0) return;
     const d = R.orbs.data;
     const jolt = b.hurt * 3;
     d[i++] = b.x + rand(-jolt, jolt); d[i++] = b.y + rand(-jolt, jolt); d[i++] = b.r; d[i++] = 8;
-    d[i++] = 0; d[i++] = 0; d[i++] = 0.3; d[i++] = 1 + b.hurt * 0.07;
-    d[i++] = 0.1; d[i++] = 0.08; d[i++] = 0.16; d[i++] = KIND.boss;
+    const rush = b.dash > 0 ? 0.3 : 0;
+    d[i++] = rush ? Math.atan2(b.ty - b.y, b.tx - b.x) : 0; d[i++] = rush; d[i++] = 0.3; d[i++] = 1 + b.hurt * 0.07;
+    d[i++] = BOSS[b.kind]; d[i++] = 0; d[i++] = 0; d[i++] = KIND.boss;
     d[i++] = body.gx; d[i++] = 0.25; d[i++] = b.hurt; d[i++] = 1;
     d[i++] = b.angle; d[i++] = b.gap; d[i++] = b.hp / b.maxHp; d[i] = b.hurt;
   }

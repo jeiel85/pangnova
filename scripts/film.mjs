@@ -24,7 +24,7 @@ await withGame({ width: num('w', 412), height: num('h', 915), dpr: num('dpr', 2)
     Object.assign(__pn.sim.perks, perks);
     for (let i = 0; i < 400; i++) {
       __pn.startStage(Number(o.stage ?? 1));
-      if (!o.twist || __pn.sim.spec.twist === (o.twist === 'none' ? null : o.twist)) break;
+      if (!o.twist || __pn.sim.spec.twists.join('+') === (o.twist === 'none' ? '' : o.twist)) break;
     }
     __pn.hud.banner(null);
     __pn.scene.say([]);

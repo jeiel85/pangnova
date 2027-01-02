@@ -370,12 +370,14 @@ void main(){
     a=max(a*(.62+.38*max(rim,cover(cross_))),ra);
     face=false;
   } else {
-    // the boss: a black heart behind a turning shield
+    // the boss: a black heart with plates round it (0 a gap that turns, 1 plates that open and
+    // shut, 2 no plates)
+    int who=int(vCol.x+.5);
     float ang=vMore.x, gap=vMore.y, hp=vMore.z, hurt=vMore.w;
     float rim=pow(max(0.,1.-n.z),2.);
     float glow=.55+.45*sin(uTime*(3.+4.*(1.-hp)));
-    vec3 hot=mix(vec3(1.,.22,.12),vec3(1.,.75,.25),1.-hp);
-    col=mirror(n,vec3(.30,.26,.40))*.8;
+    vec3 hot=who==1?mix(vec3(.66,.22,1.),vec3(.35,.90,1.),1.-hp):who==2?mix(vec3(.10,.95,.42),vec3(.95,1.,.25),1.-hp):mix(vec3(1.,.22,.12),vec3(1.,.75,.25),1.-hp);
+    col=mirror(n,who==1?vec3(.36,.22,.50):who==2?vec3(.18,.38,.32):vec3(.30,.26,.40))*.8;
     // cracks open as it weakens
     float cr=1.-abs(noise(p*3.1+7.)*2.-1.); cr=min(cr,1.02);
     float crack=smoothstep(.93-.10*(1.-hp),1.,cr)*smoothstep(1.,.7,d);
@@ -396,9 +398,11 @@ void main(){
     float half_=gap*.5;
     float edge=(abs(th)-half_)*rr;             // >0 on the plates
     float plates=max(abs(rr-1.47)-.15,-edge+.03);
-    float cell=abs(fract((abs(th)-half_)/(TAU*.5-half_)*5.)-.5)*(TAU*.5-half_)/5.*rr;
-    plates=max(plates,cell-(TAU*.5-half_)/10.*rr+.028);
+    float arc=max(.05,TAU*.5-half_);
+    float cell=abs(fract((abs(th)-half_)/arc*5.)-.5)*arc/5.*rr;
+    plates=max(plates,cell-arc/10.*rr+.028);
     float pa=cover(plates);
+    if(half_>3.05||who==2) pa=0.;
     if(pa>0.){
       vec2 rd=q/max(rr,1e-3);
       float across=(rr-1.47)/.17;
@@ -406,15 +410,14 @@ void main(){
       vec3 steel=mirror(pn,vec3(.80,.86,1.))+vec3(.06,.07,.11);
       steel*=.72+.28*smoothstep(.0,-.05,plates);
       steel+=vec3(.9,.95,1.)*(1.-smoothstep(.0,.03,abs(plates+.035)))*.30;
-      float rivet=length(vec2(cell-(TAU*.5-half_)/10.*rr*.55,rr-1.47))-.035;
+      float rivet=length(vec2(cell-arc/10.*rr*.55,rr-1.47))-.035;
       steel*=1.-.5*cover(rivet);
       col=mix(col*a+hot*add,steel,pa); a=max(a,pa); add*=1.-pa;
     }
     // the way in
-    float open=cover(-(-abs(th)+half_-.10)*rr)*step(1.12,rr)*step(rr,2.3);
-    if(pa<.5&&abs(th)<half_-.08&&rr>1.12&&rr<2.35){
+    if(who!=2&&pa<.5&&abs(th)<half_-.08&&rr>1.12&&rr<2.35){
       float f=fract((rr+abs(th)*.55)*2.1+uTime*1.5);
-      float chev=smoothstep(.0,.12,f)*smoothstep(.42,.30,f)*smoothstep(2.35,1.7,rr)*smoothstep(1.12,1.3,rr)*smoothstep(half_-.08,half_-.30,abs(th));
+      float chev=smoothstep(.0,.12,f)*smoothstep(.42,.30,f)*smoothstep(2.35,1.7,rr)*smoothstep(1.12,1.3,rr)*(half_>3.05?1.:smoothstep(half_-.08,half_-.30,abs(th)));
       vec3 go=vec3(.25,1.,.72);
       col=mix(col*a,go*1.1,chev*.85); a=max(a,chev*.85);
     }

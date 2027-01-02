@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buyLab, defaultSave, loadSave, parseSave, recordRun, writeSave } from '../src/game/save.js';
 import { STRINGS, detectLang, formatNumber } from '../src/i18n.js';
@@ -16,6 +17,20 @@ test('save round trip', () => {
   const s = { ...defaultSave(), dust: 12, bestStage: 30, theme: 'lava', lang: 'en' };
   assert.equal(writeSave(storage, s), true);
   assert.deepEqual(loadSave(storage), s);
+});
+
+// Written by the real 1.3.2 and 1.2.0 code. An update must lose nothing.
+test('saves from earlier versions carry over whole', () => {
+  const old = (v) => readFileSync(new URL(`saves/${v}.json`, import.meta.url), 'utf8');
+  const rest = { bestScore: 128400000, bestStage: 23, runs: 2, lab: { radius: 3, heart: 1, head: 1, dust: 1 }, theme: 'soda', sound: true, music: false, haptics: true, calm: true, lang: 'en' };
+  const now = parseSave(old('1.3.2'));
+  assert.deepEqual(now, { ...rest, dust: JSON.parse(old('1.3.2')).dust, bestShot: 64, bestChain: 0 });
+  assert.ok(now.dust > 0);
+  // 1.2.0 counted whole chains; 1.3 dropped that record, 2.0 keeps it beside the new one.
+  const before = parseSave(old('1.2.0'));
+  assert.deepEqual(before, { ...rest, dust: JSON.parse(old('1.2.0')).dust, bestShot: 0, bestChain: 311 });
+  recordRun(before, { score: 1, stage: 1, bestShot: 30, dustEarned: () => 0 });
+  assert.deepEqual([before.bestShot, before.bestChain], [30, 311]);
 });
 
 test('lab purchases need enough dust', () => {
@@ -50,4 +65,13 @@ test('both languages cover the same strings', () => {
   }
   assert.equal(detectLang('ko-KR'), 'ko');
   assert.equal(detectLang('ja'), 'en');
+});
+
+// scripts/fonts.py keeps KS X 1001 Hangul and these signs; anything else would fall back.
+test('the bundled text font has every letter the game uses', () => {
+  const kept = new Set([...Array(95).keys()].map((i) => String.fromCharCode(32 + i)).concat([...'×·…–—’‘“”→←↑↓%°±©\n']));
+  const euckr = new TextDecoder('euc-kr');
+  for (let hi = 0xb0; hi < 0xc9; hi++) for (let lo = 0xa1; lo < 0xff; lo++) kept.add(euckr.decode(new Uint8Array([hi, lo])));
+  const words = JSON.stringify(STRINGS).replace(/\\n/g, '');
+  assert.deepEqual([...new Set(words)].filter((c) => !kept.has(c)), []);
 });

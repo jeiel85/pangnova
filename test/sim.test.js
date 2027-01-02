@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Sim, worldSize } from '../src/game/sim.js';
-import { AMMO, FEVER, FUSE_LEVEL, FUSIONS, LAB, PERKS, SURPRISE, TWIST, WORLD_AREA, stageSpec } from '../src/game/config.js';
+import { AMMO, FEVER, FUSE_LEVEL, FUSIONS, LAB, BOSSES, PERKS, SURPRISE, TWIST, TWISTS, WORLD_AREA, stageSpec } from '../src/game/config.js';
 
 const DT = 1 / 60;
 const run = (sim, until, max = 4000) => {
@@ -186,25 +186,31 @@ test('a bomb that takes enough orbs is handed back, and a fever does not count',
 test('stages take turns at being different; early and boss stages stay plain', () => {
   const sim = stage(1);
   const seen = new Set();
+  const pairs = new Set();
   let last = null;
-  for (let n = 1; n <= 120; n++) {
+  for (let n = 1; n <= 400; n++) {
     sim.startStage(n);
-    const { twist, boss } = sim.spec;
-    if (boss || n < TWIST.from) assert.equal(twist, null, `stage ${n}`);
-    if (twist) assert.notEqual(twist, last);
-    last = twist;
-    seen.add(twist);
+    const { twists, boss } = sim.spec;
+    if (boss || n < TWIST.from) assert.deepEqual(twists, [], `stage ${n}`);
+    if (n < TWIST.pairFrom) assert.ok(twists.length < 2, `stage ${n}`);
+    if (twists.length) assert.notEqual(twists[0], last);
+    assert.equal(new Set(twists).size, twists.length);
+    for (const p of TWIST.never) assert.ok(!p.every((id) => twists.includes(id)), twists.join('+'));
+    [last = null] = twists;
+    for (const id of twists) seen.add(id);
+    if (twists.length === 2) pairs.add([...twists].sort().join('+'));
   }
-  assert.equal(seen.size, 6);
+  assert.equal(seen.size, Object.keys(TWISTS).length);
+  assert.equal(pairs.size, 9); // every pair of five but the one that cancels itself out
 });
 
 test('a stage tried again keeps its twist and goal', () => {
   for (let seed = 1; seed <= 20; seed++) {
     const sim = stage(8, seed);
-    const { twist, target } = sim.spec;
+    const { twists, target } = sim.spec;
     for (let i = 0; i < 3; i++) {
       sim.startStage(8, true);
-      assert.deepEqual([sim.spec.twist, sim.spec.target], [twist, target]);
+      assert.deepEqual([sim.spec.twists, sim.spec.target], [twists, target]);
     }
   }
 });
@@ -317,4 +323,32 @@ test('every surprise brings its orbs, and the giant takes several hits', () => {
   sim.spec = { ...sim.spec, target: 99 };
   const ev = run(sim, (s) => { s.tap(200, 300); return !s.orbs.length; });
   assert.equal(ev.filter((e) => e.type === 'crack').length, SURPRISE.giantHp - 1);
+});
+
+test('bosses take turns, and each is open to harm in its own way', () => {
+  const kinds = [5, 10, 15, 20, 25, 30].map((n) => stageSpec(n).boss);
+  assert.deepEqual(kinds, [...Object.keys(BOSSES), ...Object.keys(BOSSES)]);
+
+  const iris = stage(10);
+  place(iris, []);
+  const states = new Set();
+  for (let i = 0; i < 400; i++) {
+    iris.step(DT);
+    const { boss } = iris;
+    const sides = [0, 1, 2, 3].map((k) => iris.shielded(boss.x + Math.cos(k * 1.57 + 0.3) * 90, boss.y + Math.sin(k * 1.57 + 0.3) * 90));
+    if (new Set(sides).size === 1) states.add(sides[0]);
+  }
+  assert.deepEqual([...states].sort(), [false, true]); // wide open at times, shut at others
+
+  const runner = stage(15);
+  place(runner, []);
+  const from = { x: runner.boss.x, y: runner.boss.y };
+  const log = [];
+  for (let i = 0; i < 2 && runner.boss; i++) {
+    runner.boss.cool = 0;
+    runner.hitBoss(runner.boss.x, runner.boss.y);
+  }
+  for (let i = 0; i < 40; i++) { runner.step(DT); log.push(...runner.events.splice(0)); }
+  assert.equal(log.filter((e) => e.type === 'flee').length, 1);
+  assert.ok(Math.hypot(runner.boss.x - from.x, runner.boss.y - from.y) > 60);
 });

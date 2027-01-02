@@ -141,12 +141,12 @@ function startStage(n, again = false) {
   hud.hide();
   scene.dim = 0;
   scene.windows = [];
-  const { boss, twist, target, time } = sim.spec;
+  const { boss, twists, target, time } = sim.spec;
   const debut = Object.keys(DEBUT).find((k) => DEBUT[k] === n);
-  const [name, about] = list('twist')[twist] ?? [];
+  const odd = twists.map((id) => list('twist')[id]);
   const tip = save.runs < 2 && { 2: t('bigHint', { n: sim.big }), 3: t('feverHint') }[n];
-  const lines = [about, debut && list('debut')[debut], boss ? t('bossGoal') : t('goal', { n: target, s: time }), tip].filter(Boolean);
-  letter(boss ? t('boss') : name ? stack(name) : `${t('stage')}\n${n}`);
+  const lines = [...odd.map((o) => o[1]), debut && list('debut')[debut], boss ? list('bossGoal')[boss] : t('goal', { n: target, s: time }), tip].filter(Boolean);
+  letter(boss ? t('boss') : odd.length ? odd.map((o) => stack(o[0])).join('\n') : `${t('stage')}\n${n}`, { tall: 150 + 40 * Math.max(0, odd.length - 1) });
   hud.banner('', lines.join('<br>'));
   after(lines.length > 1 || boss ? 1.9 : 1, () => { if (!sim.started) letter(''); });
 }

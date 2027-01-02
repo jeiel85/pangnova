@@ -52,7 +52,7 @@ export class Scene {
 
   reset(sim) {
     this.stage.reset();
-    this.stage.stuff = MADE_OF[sim?.spec?.twist] ?? 'jelly';
+    this.stage.stuff = MADE_OF[sim.spec.twists.find((t) => MADE_OF[t])] ?? 'jelly';
   }
 
   say(lines) { this.stage.say(lines); }

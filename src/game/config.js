@@ -6,7 +6,7 @@ export const BOSS_EVERY = 5;
 
 // Blasts shrink by `fade` with every link of a chain, so where the first bomb lands decides
 // how far it carries. Fever switches this off.
-export const BLAST = { radius: 50, fade: 0.72, grow: 0.2, hold: 0.7, shrink: 0.18 };
+export const BLAST = { radius: 45, fade: 0.72, grow: 0.2, hold: 0.7, shrink: 0.18 };
 
 // First stage in which each special orb shows up.
 export const DEBUT = { crown: 2, water: 4, split: 7 };
@@ -30,21 +30,35 @@ export const SURPRISE = { from: 2, chance: 0.7, kinds: ['rain', 'flood', 'giant'
 
 // Most stages change how the orbs behave, never where they stand: that stays random.
 // `target` keeps the goal fair for the change.
-export const TWIST = { from: 3, chance: 0.75 };
+// From `pairFrom` on two of them can come together.
+export const TWIST = { from: 3, chance: 0.75, pairFrom: 16, pairChance: 0.55, never: [['tiny', 'jumbo']] };
 export const TWISTS = {
-  dash: { speed: 2.4, target: 1.12 },
-  tiny: { count: 1.55, size: 0.72, target: 1.4 },
+  dash: { speed: 2.4, target: 1.36 },
+  tiny: { count: 1.55, size: 0.72, target: 1.48 },
   jumbo: { count: 0.72, size: 1.6, target: 0.78 },
   dark: { target: 0.92 },
-  boom: { bomb: 0.16, target: 1.15 },
+  boom: { bomb: 0.16, target: 1.1 },
+};
+
+// Every fifth stage is a boss, and the three kinds take turns.
+//   shield  plates all round but for one turning gap: a question of where
+//   iris    the plates open and shut: a question of when
+//   runner  no plates, but it darts off every few hits: a question of where next
+export const BOSSES = {
+  shield: { size: 1, speed: 1, hp: 1 },
+  iris: { size: 1.06, speed: 1.5, hp: 0.85, open: 2, shut: 1.3, slide: 0.28 },
+  runner: { size: 0.78, speed: 2.6, hp: 1.15, hits: 2, dash: 0.3 },
 };
 
 export const WATER_REACH = 105;
 
 export const TARGET = { rise: 180, step: 1.5 };
+// How fast later stages shrink every blast. Cards grow fastest around the fifteenth stage, so
+// from there on the squeeze has to keep up, or tapping anywhere starts to work again.
+export const SQUEEZE = { step: 0.05, late: 16, lateStep: 0.09 };
 
 export function stageSpec(n) {
-  const boss = n % BOSS_EVERY === 0;
+  const boss = n % BOSS_EVERY === 0 ? Object.keys(BOSSES)[(n / BOSS_EVERY - 1) % 3] : null;
   const count = Math.min(78, Math.round(52 + n));
   return {
     n,
@@ -52,14 +66,14 @@ export function stageSpec(n) {
     count,
     target: boss ? 1 : Math.round(36 + TARGET.rise * (1 - Math.exp((1 - n) / 5)) + TARGET.step * (n - 1)),
     time: boss ? 22 : 13,
-    bossHp: boss ? Math.round(15 + n * 0.8) : 0,
+    bossHp: boss ? Math.round((15 + n * 0.8) * BOSSES[boss].hp) : 0,
     shieldGap: boss ? Math.max(2.5, 3.7 - n * 0.045) : 0,
     speed: 34 + Math.min(40, n * 1.5),
     waters: n < DEBUT.water ? 0 : Math.min(12, 2 + Math.floor((n - DEBUT.water) / 3)),
     crowns: n < DEBUT.crown ? 0 : 1,
     split: n < DEBUT.split ? 0 : 0.045,
     // Later stages squeeze every blast, so cards have to outgrow the stage.
-    squeeze: 1 / (1 + Math.max(0, n - 2) * 0.05 + Math.max(0, n - 25) * 0.05),
+    squeeze: 1 / (1 + Math.max(0, n - 2) * SQUEEZE.step + Math.max(0, n - SQUEEZE.late) * SQUEEZE.lateStep),
     armored: n < 8 ? 0 : Math.min(0.45, (n - 7) * 0.025),
     armorHp: 2 + Math.floor(Math.max(0, n - 20) / 12),
     baseScore: 10 * Math.pow(1.26, n - 1),
