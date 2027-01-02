@@ -17,6 +17,12 @@ jobs:
       - run: npm test
       - run: npm run android:sync
       - run: bash android/gradlew -p android assembleRelease -PtestSigning
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
       - if: github.event_name == 'workflow_dispatch'
         run: bash android/gradlew -p android bundleRelease -PunsignedBundle
       - if: github.event_name == 'workflow_dispatch'
@@ -26,3 +32,41 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 1
+
+  # The tests and the smoke run in a PC browser. This opens the real app: WebView, back key, vibration plugin.
+  device:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { api-level: [32, 35] } # the lowest one we support, and a recent one
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with: { name: test-apk, path: android/app/build/outputs/apk/release }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 18
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          # No GPU here: the CPU draws everything, so a quarter of the pixels.
+          pre-emulator-launch-script: |
+            c=~/.android/avd/test.avd/config.ini; sed -i '/^hw\.lcd\.\(width\|height\|density\)/d; /^skin\./d' $c; printf 'hw.lcd.width=540\nhw.lcd.height=1200\nhw.lcd.density=210\n' >> $c
+          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/ci/device.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-api${{ matrix.api-level }}
+          path: device/
+          if-no-files-found: ignore
