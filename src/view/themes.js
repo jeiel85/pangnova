@@ -25,7 +25,7 @@ export const THEME_LOOK = {
   }),
   soda: room({
     pin: '#8ff5e6', letter: '#ffd23a', gap: '#01292c', amb: [0.12, 0.25, 0.26], key: [0.34, 0.50, 0.48],
-    feverAmb: [0.72, 0.96, 0.92], feverKey: [0.5, 0.55, 0.52], feverGap: '#2fb5a8', feverLetter: '#ff2f72',
+    feverAmb: [0.34, 0.58, 0.56], feverKey: [0.42, 0.50, 0.48], feverGap: '#0f8f88', feverLetter: '#ff1f66',
     candy: ['#ff4f86', '#ffa01f', '#d3f04a', '#6fdcff', '#ffffff'], gauge: '#ffe14a',
   }),
   lava: room({

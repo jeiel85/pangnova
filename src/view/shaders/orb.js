@@ -98,7 +98,7 @@ vec3 jelly(vec3 n, vec2 p, vec3 c, float clear){
 vec3 glints(vec3 n, float soft){
   float lit=1.-uDark*.72;
   return vec3(1.,.99,.97)*(softbox(n,soft)*.92*lit+strip(n)*.16*lit)
-    +vLight*pow(max(0.,dot(n,normalize(vDir+vec3(0,0,1)))),70.)*1.1;
+    +vLight*pow(max(0.,dot(n,normalize(vDir+vec3(0,0,1)))),70.)*1.1*smoothstep(.1,.5,length(vDir.xy)); // no spot on the nose
 }
 
 // The face sits on the ball and turns with the gaze. Returns coverage; writes the colour.

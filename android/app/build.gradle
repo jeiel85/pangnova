@@ -43,6 +43,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Installs beside the Play version instead of replacing it.
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
         release {
             // -PtestSigning signs a release build with the debug key for on-device checks only.
             // -PunsignedBundle leaves the bundle unsigned for scripts/sign-bundle.mjs (CI has no upload key).

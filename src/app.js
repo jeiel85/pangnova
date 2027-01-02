@@ -144,7 +144,7 @@ function startStage(n, again = false) {
   const { boss, twists, target, time } = sim.spec;
   const debut = Object.keys(DEBUT).find((k) => DEBUT[k] === n);
   const odd = twists.map((id) => list('twist')[id]);
-  const tip = save.runs < 2 && { 2: t('bigHint', { n: sim.big }), 3: t('feverHint') }[n];
+  const tip = save.runs < 2 && n === 3 && t('feverHint');
   const lines = [...odd.map((o) => o[1]), debut && list('debut')[debut], boss ? list('bossGoal')[boss] : t('goal', { n: target, s: time }), tip].filter(Boolean);
   letter(boss ? t('boss') : odd.length ? odd.map((o) => stack(o[0])).join('\n') : `${t('stage')}\n${n}`, { tall: 150 + 40 * Math.max(0, odd.length - 1) });
   hud.banner('', lines.join('<br>'));
@@ -285,9 +285,10 @@ function handle(e) {
     case 'flee': audio.flee(pan); break;
     case 'zap': audio.zap(pan); break;
     case 'big':
+      if (sim.fever > 0) break; // bombs are free just now
       audio.big();
       buzz('win', 0.8);
-      hud.flash(t('big'), 'var(--gold)');
+      hud.flash(t('big', { n: e.shot.kills }), 'var(--gold)');
       break;
     case 'feverEnd':
       hud.flash(t('feverTotal', { n: e.shot.kills }), 'var(--gold)');
@@ -473,6 +474,7 @@ async function boot() {
 }
 boot();
 
-if (import.meta.env.DEV) {
+// Hooks for scripts/. `vite build --mode device` keeps them, a normal build drops them.
+if (import.meta.env.MODE !== 'production') {
   window.__pn = { timing, set manual(v) { manual = v; }, advance, get sim() { return sim; }, get mode() { return mode; }, scene, save, act, startStage, applySettings, hud, audio, begin, goHome, pick };
 }

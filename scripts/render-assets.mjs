@@ -1,63 +1,99 @@
-// Draws the launcher icon, splash icon and Play graphics from one vector source.
-import { mkdirSync, readFileSync, rmSync, readdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+// Draws the launcher icon, the splash icon, the Play graphics and the page banner with the
+// game's own renderer. Usage: node scripts/render-assets.mjs [part of a file name]
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { withGame } from './browser.mjs';
 
-const font = (s) => readFileSync(`node_modules/@fontsource/black-han-sans/files/black-han-sans-${s}-400-normal.woff2`).toString('base64');
-const fontCss = ['latin', 'korean'].map((s) => `@font-face{font-family:B${s};src:url(data:font/woff2;base64,${font(s)})}`).join('');
-const spikes = (n, r1, r2, off = 0) => Array.from({ length: n * 2 }, (_, i) => {
-  const a = (i * Math.PI) / n + off;
-  const r = i % 2 ? r2 : r1;
-  return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
-}).join(' ');
-const burst = (x, y, r, c, off = 0) => `<g transform="translate(${x} ${y})"><polygon points="${spikes(13, r, r * 0.74, off)}" fill="${c}" stroke="#140a24" stroke-width="${r * 0.07}" stroke-linejoin="round"/><polygon points="${spikes(13, r * 0.56, r * 0.4, off)}" fill="#fff" opacity=".5"/></g>`;
-const orb = (x, y, r, c, lx = 0, ly = 0) => `<g transform="translate(${x} ${y}) scale(${r / 100})"><circle r="100" fill="${c}" stroke="#140a24" stroke-width="16"/><path d="M-60 62A86 86 0 0 0 84 18 90 90 0 0 1-60 62z" fill="#140a24" opacity=".25"/><ellipse cx="-42" cy="-56" rx="20" ry="13" fill="#fff" opacity=".85"/>${[-34, 34].map((ex) => `<circle cx="${ex}" cy="2" r="33" fill="#fff"/><circle cx="${ex + lx}" cy="${2 + ly}" r="18" fill="#140a24"/>`).join('')}</g>`;
-const dots = (w, h, step, c) => {
-  let s = '';
-  for (let y = 0, j = 0; y < h + step; y += step * 0.866, j++) for (let x = (j % 2) * step * 0.5; x < w + step; x += step) s += `<circle cx="${x}" cy="${y}" r="${(step * (0.1 + 0.26 * (y / h))).toFixed(1)}"/>`;
-  return `<g fill="${c}">${s}</g>`;
-};
-const CORAL = '#ff4d6d';
-const LEMON = '#ffe14a';
-const hero = `${burst(0, 0, 100, LEMON)}${orb(0, 0, 42, CORAL, 6, -8)}`;
-const bg = (w, h, step) => `<rect width="${w}" height="${h}" fill="#241250"/>${dots(w, h, step, '#4a2f9e')}`;
-const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
-const title = (word, size, family) => `<text x="0" y="0" font-family="${family}" font-size="${size}" fill="${LEMON}" stroke="#140a24" stroke-width="${size * 0.16}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${word}</text>`;
-const feature = (word, sub, size, family, subSize = 46, subX = 512) => svg(1024, 500, `${bg(1024, 500, 34)}
-  ${burst(70, 90, 130, '#29b8ff', 0.2)}${burst(960, 420, 170, CORAL, 0.1)}${burst(930, 70, 120, '#2fd98a')}${burst(90, 430, 150, '#ff8a1f', 0.3)}${burst(250, 480, 100, '#b46bff')}${burst(760, 30, 80, '#ff8a1f')}
-  ${orb(215, 118, 34, CORAL, -4, 12)}${orb(812, 385, 38, '#2fd98a', 12, 4)}${orb(842, 180, 28, '#29b8ff', 8, -10)}${orb(166, 300, 30, '#b46bff', -10, 8)}
-  <g transform="translate(512 292) rotate(-5)">${title(word, size, family)}</g>
-  <text x="${subX}" y="408" font-family="${family},Blatin" font-size="${subSize}" fill="#fffaf0" stroke="#140a24" stroke-width="10" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${sub}</text>`);
-
+const only = process.argv[2] ?? '';
 const res = 'android/app/src/main/res';
+
+// ---- icon: an orb that has just seen the blast, and five blasts that joined into one skin ----
+const petals = (d, r, colors) => colors.map((color, i) => {
+  const a = ((i * 360) / colors.length - 90) * (Math.PI / 180);
+  return { x: d * Math.cos(a), y: d * Math.sin(a), r, color, t: 0.14 };
+});
+const ORB = { x: 0, y: 1, r: 29, color: 0, body: { gx: 0, gy: -0.15, fear: 0.75 } };
+const icon = (span, orbs) => ({ span, orbs, blasts: petals(27, 25, [1, 2, 3, 4, 2]), kicks: [{ x: 0, y: 0, r: 56, power: 330 }], settle: 36 });
+// Adaptive layers are 108 dp with the middle 72 dp on show; the whole flower has to fit there.
+const LAYER = 162;
+const DENSITY = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+
+// ---- banner: the name in lit pins with a chain going off round it ----
+const orb = (x, y, r, color, gx, gy, fear = 0, more = {}) => ({ x, y, r, color, body: { gx, gy, fear, s: 0.06, angle: Math.atan2(gy, gx) }, ...more });
+const scrap = (shape, x, y, size, hue, rot, aspect = 1, z = 12) => ({ shape, x, y, size, hue, rot, aspect, z });
+const banner = (lines) => ({
+  span: 640,
+  lines,
+  blasts: [
+    { x: 262, y: 92, r: 62, color: 3 }, { x: 196, y: 138, r: 46, color: 4 }, { x: 318, y: 30, r: 48, color: 2 }, { x: 288, y: 150, r: 50, color: 1 },
+    { x: -276, y: -104, r: 54, color: 0 }, { x: -216, y: -146, r: 42, color: 1 }, { x: -322, y: -44, r: 42, color: 4 },
+  ],
+  kicks: [{ x: 282, y: 100, r: 72, power: 190 }, { x: -296, y: -110, r: 68, power: 190 }],
+  settle: 1,
+  orbs: [
+    orb(-262, 96, 24, 3, -0.1, -0.9, 0.5), orb(-196, 128, 20, 2, -0.3, -0.8, 0.2), orb(-300, 138, 19, 0, 0.2, -0.9, 0.2),
+    orb(118, 130, 24, 0, 0.95, -0.1, 0.8), orb(66, 142, 18, 1, 0.9, -0.1, 0.4), orb(-96, 142, 19, 4, 0.6, 0, 0),
+    orb(262, -118, 24, 4, 0.1, 0.95, 0.6), orb(208, -138, 18, 2, 0.3, 0.9, 0.3), orb(310, -92, 17, 1, 0, 0.9, 0.6),
+    orb(-130, -142, 19, 3, -0.95, 0.1, 0.8), orb(-20, 130, 17, 0, 0.8, 0, 0, { kind: 'gold' }), orb(-68, -140, 15, 2, -0.9, 0.1, 0.4),
+    orb(130, -128, 17, 0, 0.5, 0.8, 0, { kind: 'bomb' }),
+  ],
+  parts: [
+    scrap('shred', 190, 92, 15, 3, 0.6, 0.5), scrap('shred', 214, 62, 12, 4, 2.2, 0.5), scrap('drop', 204, 40, 6, 3, 0), scrap('drop', 142, 108, 5, 4, 0),
+    scrap('shred', 240, 20, 13, 2, 1.1, 0.5), scrap('drop', 226, -4, 6, 2, 0), scrap('drop', 278, -34, 5, 2, 0), scrap('shred', 302, -42, 11, 1, 2.9, 0.5),
+    scrap('shred', -168, -84, 14, 0, 0.3, 0.5), scrap('drop', -232, -62, 6, 0, 0), scrap('drop', -146, -104, 5, 1, 0), scrap('shred', -244, -22, 12, 4, 1.9, 0.5),
+    scrap('drop', -222, 6, 5, 4, 0), scrap('drop', -290, 22, 6, 4, 0), scrap('shred', -300, 52, 10, 0, 2.5, 0.5),
+  ],
+});
+const KO = [{ text: '팡노바', x: 0, y: -4, width: 440, height: 158 }];
+const EN = [{ text: 'PANG', x: 0, y: -48, width: 330, height: 84 }, { text: 'NOVA', x: 0, y: 52, width: 330, height: 84 }];
+
+// The same banner pulled apart to fit another shape of picture.
+const stretch = (o, kx, ky) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) && k !== 'lines' ? v.map((p) => ({ ...p, x: p.x * kx, y: p.y * ky })) : v]));
+const tall = banner([{ ...KO[0], width: 372, height: 150 }]);
+tall.parts = tall.parts.filter((p) => Math.abs(p.y) > 62); // nothing in front of the name
+// One orb of each make, for the page.
+const MAKES = ['jelly', 'metal', 'marble', 'rubber', 'night', 'powder'];
+const make = (stuff, i) => ({
+  span: 92, stuff, orbs: [orb(0, 1, 26, [0, 1, 3, 2, 4, 1][i], -0.1, -0.1, 0, stuff === 'metal' ? { vx: 130, vy: -60 } : {})],
+  blasts: stuff === 'night' ? [{ x: 44, y: 38, r: 22, color: 3 }] : [], kicks: [{ x: 0, y: 0, r: 34, power: 220 }], settle: 14,
+});
+
 const jobs = [
-  ['store/icon-512.png', 512, 512, svg(512, 512, `${bg(512, 512, 44)}<g transform="translate(256 256) scale(2.15)">${hero}</g>`)],
-  ['store/feature-ko.png', 1024, 500, feature('팡노바', '모인 곳을 노려 펑펑', 230, 'Bkorean')],
-  ['store/feature-en.png', 1024, 500, feature('PANGNOVA', 'Find the crowd. Blast it.', 150, 'Blatin', 34, 485)],
+  ['store/icon-512.png', 512, 512, icon(118, [ORB])],
+  ['docs/icon.webp', 256, 256, icon(118, [ORB])],
+  ['store/feature-ko.png', 1024, 500, banner(KO)],
+  ['store/feature-en.png', 1024, 500, banner(EN)],
+  ['docs/og.jpg', 1200, 630, { ...banner(KO), span: 620 }],
+  ['docs/hero-wide.webp', 2400, 1000, { ...stretch(banner(KO), 1.42, 1.25), span: 900 }],
+  ['docs/hero-tall.webp', 1080, 1180, { ...stretch(tall, 0.66, 1.42), span: 430 }],
+  ...MAKES.map((stuff, i) => [`docs/orb-${stuff}.webp`, 320, 320, make(stuff, i)]),
 ];
-// Adaptive layers are 108dp with the visible safe zone in the middle 66dp.
-for (const [d, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
-  const s = 108 * k;
-  const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 432 432">${body}</svg>`;
-  jobs.push([`${res}/mipmap-${d}/ic_launcher_foreground.png`, s, s, wrap(`<g transform="translate(216 216) scale(1.3)">${hero}</g>`)]);
-  jobs.push([`${res}/mipmap-${d}/ic_launcher_background.png`, s, s, wrap(bg(432, 432, 36))]);
-  jobs.push([`${res}/mipmap-${d}/ic_launcher_monochrome.png`, s, s, wrap(`<g transform="translate(216 216) scale(1.3)"><path fill-rule="evenodd" d="M${spikes(13, 100, 74).replaceAll(' ', 'L')}ZM-42 0a42 42 0 1 0 84 0a42 42 0 1 0-84 0Z"/><circle cx="-15" r="13"/><circle cx="15" r="13"/></g>`)]);
+for (const [d, k] of Object.entries(DENSITY)) {
+  const size = 108 * k;
+  jobs.push([`${res}/mipmap-${d}/ic_launcher_background.png`, size, size, icon(LAYER, [ORB]), 'behind']);
+  jobs.push([`${res}/mipmap-${d}/ic_launcher_foreground.png`, size, size, icon(LAYER, [ORB]), 'orb']);
+  jobs.push([`${res}/mipmap-${d}/ic_launcher_monochrome.png`, size, size, null, 'mono']);
 }
 
-// Template icons and full-screen splash bitmaps are replaced by the layers above.
-for (const dir of readdirSync(res)) {
-  if (/^drawable-(land|port)-/.test(dir)) rmSync(`${res}/${dir}`, { recursive: true });
-  for (const f of ['ic_launcher.png', 'ic_launcher_round.png']) if (dir.startsWith('mipmap-') && !dir.includes('anydpi')) rmSync(`${res}/${dir}/${f}`, { force: true });
-}
-for (const f of ['drawable/splash.png', 'drawable/ic_launcher_background.xml', 'drawable-v24/ic_launcher_foreground.xml', 'values/ic_launcher_background.xml']) rmSync(`${res}/${f}`, { force: true });
-
-mkdirSync('store', { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome' });
-const page = await browser.newPage();
-for (const [path, width, height, body] of jobs) {
-  await page.setViewportSize({ width, height });
-  await page.setContent(`<style>${fontCss}body{margin:0;background:transparent}svg{display:block}</style>${body}`);
-  await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path, omitBackground: !path.startsWith('store/') });
-}
-await browser.close();
-console.log(`${jobs.length} images written`);
+await withGame({ width: 300, height: 300, port: 8361 }, async (page) => {
+  for (const [path, w, h, scene, cut] of jobs) {
+    if (!path.includes(only)) continue;
+    const url = await page.evaluate(async ([path, w, h, scene, cut]) => {
+      const { still, cutOrb, emblem } = await import('/scripts/art.js');
+      // Drawn large and scaled down once, so edges come out clean at every size.
+      const up = Math.max(1, Math.min(4, Math.round(1728 / w)));
+      const big = cut === 'mono' ? emblem(w * up, 162) : still({ ...scene, w: w * up, h: h * up, behind: cut === 'behind' });
+      if (cut === 'orb') cutOrb(big, scene);
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(big, 0, 0, w, h);
+      return c.toDataURL({ png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg' }[path.split('.').pop()], 0.9);
+    }, [path, w, h, scene, cut]);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, Buffer.from(url.split(',')[1], 'base64'));
+    console.log(path);
+  }
+});

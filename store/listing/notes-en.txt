@@ -1,3 +1,7 @@
-Trying a stage again now keeps the same stage type and goal.
-- Fixed awkward line breaks in the message after a lost stage.
-- Lighter screen updates during a fever.
+The look and the sound are new from the ground up.
+- The floor is now a bed of thousands of pins that every blast flattens and ripples.
+- Your first tap on the title screen is the first blast.
+- Orbs are made of something new each stage, and from stage 16 two twists can combine.
+- There are now three kinds of boss.
+- Upgrade cards show what they do, live.
+- Records, stardust and lab upgrades carry over.

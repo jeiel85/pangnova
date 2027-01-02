@@ -16,7 +16,7 @@
     "assets": "node scripts/render-assets.mjs",
     "shots": "node scripts/store-shots.mjs",
     "android:sync": "vite build && cap sync android",
-    "android:debug": "npm run android:sync && node scripts/gradlew.mjs assembleDebug",
+    "android:debug": "vite build --mode device && cap sync android && node scripts/gradlew.mjs assembleDebug",
     "android:play": "npm run android:sync && node scripts/gradlew.mjs bundleRelease"
   },
   "dependencies": {

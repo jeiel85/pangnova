@@ -1,5 +1,5 @@
 // Records the real game as frames (deterministic, 30 per second) for a short video:
-//   title, first bomb, a few aimed bombs, a fever.
+//   title, first bomb, a few aimed bombs, a card, a fever.
 // Usage: node scripts/clip.mjs <out-dir> [key=value ...]   seconds seed theme lang w h dpr port
 //   node scripts/sound.mjs mix <out-dir>/cues.json <out-dir>/sound.wav
 //   ffmpeg -framerate 30 -i <out-dir>/%04d.jpg -i <out-dir>/sound.wav -pix_fmt yuv420p -shortest clip.mp4
@@ -47,9 +47,13 @@ await withGame({ width: num('w', 412), height: num('h', 892), dpr: num('dpr', 1.
         Object.assign(sim.perks, { radius: 6, bolt: 2, shard: 2 });
         const [, x, y] = __aim();
         __pn.begin(x, y);
+      } else if (mode === 'pick') {
+        window.__wait = (window.__wait ?? 0) + 1;
+        if (__wait === 42) __pn.act('card', 0);
       } else if (i > 36 && mode === 'play' && sim.phase === 'play') {
-        if (i === 84) sim.addCharge(1e6);
-        else if (sim.fever > 0 ? i % 5 === 0 : i % 24 === 0) { const [, x, y] = __aim(); sim.tap(x, y); }
+        if (sim.stage > 1) window.__played = (window.__played ?? 0) + 1;
+        if (window.__played === 56) sim.addCharge(1e6);
+        else if (sim.fever > 0 ? i % 5 === 0 : i % 24 === 0 && !(window.__played < 30)) { const [, x, y] = __aim(); sim.tap(x, y); }
       }
       __pn.advance(1 / 60);
       __clock += 1 / 60;
