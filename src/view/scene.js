@@ -23,6 +23,10 @@ export class Scene {
 
   get heat() { return this.stage.heat; }
 
+  get chain() { return this.stage.chain; }
+
+  get stuff() { return this.stage.stuff; }
+
   set calm(v) { this.stage.calm = v; }
 
   set dim(v) { this.stage.dimTo = v; }
@@ -56,6 +60,11 @@ export class Scene {
   }
 
   say(lines) { this.stage.say(lines); }
+
+  // Something unseen runs under the pins; keeps a waiting screen alive.
+  ripple(sim) {
+    if (!this.stage.calm) this.stage.wave.kick(Math.random() * sim.w, Math.random() * sim.h, 90 + Math.random() * 50, 150);
+  }
 
   consume(e, sim) { this.stage.consume(e, sim); }
 

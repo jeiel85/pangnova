@@ -12,7 +12,7 @@ test('tapping anywhere fails where aiming succeeds, early and late', () => {
   for (const [from, to] of [[6, 14], [21, 29]]) {
     const part = (all) => rate(all.filter((l) => l.stage >= from && l.stage <= to));
     assert.ok(part(mash) < 0.45, `mash ${from}-${to}: ${part(mash)}`);
-    assert.ok(part(skilled) > 0.8, `skilled ${from}-${to}: ${part(skilled)}`);
+    assert.ok(part(skilled) > 0.85, `skilled ${from}-${to}: ${part(skilled)}`);
   }
 });
 

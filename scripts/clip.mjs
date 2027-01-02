@@ -1,8 +1,9 @@
 // Records the real game as frames (deterministic, 30 per second) for a short video:
 //   title, first bomb, a few aimed bombs, a fever.
 // Usage: node scripts/clip.mjs <out-dir> [key=value ...]   seconds seed theme lang w h dpr port
-//   ffmpeg -framerate 30 -i <out-dir>/%04d.jpg -pix_fmt yuv420p clip.mp4
-import { mkdirSync } from 'node:fs';
+//   node scripts/sound.mjs mix <out-dir>/cues.json <out-dir>/sound.wav
+//   ffmpeg -framerate 30 -i <out-dir>/%04d.jpg -i <out-dir>/sound.wav -pix_fmt yuv420p -shortest clip.mp4
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { withGame } from './browser.mjs';
 
 const [out = '.balance/clip', ...rest] = process.argv.slice(2);
@@ -19,6 +20,12 @@ await withGame({ width: num('w', 412), height: num('h', 892), dpr: num('dpr', 1.
     Date.now = () => t0 - (t0 % 1e9) + Number(o.seed ?? 5) * 1000;
     if (o.theme) { __pn.save.theme = o.theme; __pn.applySettings(); }
     __pn.goHome();
+    // What the sound code was asked for, and when; scripts/sound.mjs turns it into a track.
+    window.__cues = [];
+    window.__clock = 0;
+    const { audio } = __pn;
+    for (const k of ['pop', 'boom', 'click', 'card', 'crack', 'block', 'zap', 'splash', 'flee', 'reload', 'second', 'big', 'crown', 'surprise', 'fever', 'goal', 'clear', 'fail']) audio[k] = (...args) => __cues.push([__clock, k, args]);
+    audio.tick = () => __cues.push([__clock, 'state', { playing: audio.playing, heat: audio.heat, chain: audio.chain, hush: audio.hush, fast: audio.fast }]);
     window.__aim = () => {
       const { sim } = __pn;
       const R = sim.blastRadius() * 1.25;
@@ -45,8 +52,11 @@ await withGame({ width: num('w', 412), height: num('h', 892), dpr: num('dpr', 1.
         else if (sim.fever > 0 ? i % 5 === 0 : i % 24 === 0) { const [, x, y] = __aim(); sim.tap(x, y); }
       }
       __pn.advance(1 / 60);
+      __clock += 1 / 60;
       __pn.advance(1 / 60);
+      __clock += 1 / 60;
     }, i);
     await page.screenshot({ path: `${out}/${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92 });
   }
+  writeFileSync(`${out}/cues.json`, await page.evaluate(() => JSON.stringify(__cues)));
 });

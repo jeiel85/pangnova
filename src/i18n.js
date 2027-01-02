@@ -27,7 +27,7 @@ const KO = {
 };
 const EN = {
   title: 'PANGNOVA', board: 'PANG\nNOVA', ask: 'Tap where orbs crowd together', bestScore: 'Best score', bestStage: 'Best stage', bestShot: 'Best bomb',
-  lab: 'Lab', settings: 'Settings', stage: 'STAGE', boss: 'BOSS', goal: 'Pop {n} in {s}s', bossGoal: { shield: 'Hit it through the open side', iris: 'Hit it while the shield is open', runner: 'It runs when it is hit' },
+  lab: 'Lab', settings: 'Settings', stage: 'Stage', boss: 'Boss', goal: 'Pop {n} in {s}s', bossGoal: { shield: 'Hit it through the open side', iris: 'Hit it while the shield is open', runner: 'It runs when it is hit' },
   oldChain: 'Longest chain in the old version: {n}', feverHint: 'Big blasts fill the fever gauge faster', fever: 'FEVER', feverOn: 'FEVER: unlimited bombs',
   surprise: { rain: 'GOLD RAIN', flood: 'FLOOD', giant: 'GIANT' }, crown: 'SCORE ×{n}', rage: 'The boss spits orbs',
   debut: { crown: 'Crown orb: double score, full bombs', water: '× Water: puts out nearby blasts', split: 'Cluster: breaks into three' }, fuse: '{name} {a}/{b} → {to}', fusion: 'Fusion', big: '+1 BOMB', feverTotal: 'FEVER: {n}', bigHint: 'Pop {n} with one bomb to get it back',
@@ -38,7 +38,7 @@ const EN = {
   cleared: 'CLEARED', saved: 'Time bonus',
   pick: 'Pick an upgrade', common: 'Common', rare: 'Rare', epic: 'Epic',
   missed: '{n} short', bossMissed: '{n} HP left', retry: 'Spend a heart, try again', over: 'Game over', newBest: 'NEW BEST', dust: 'Stardust', restart: 'Play again', home: 'Home',
-  paused: 'Paused', resume: 'Resume', quit: 'End run', sound: 'Sound', music: 'Music', haptics: 'Vibration', calm: 'Reduce flashes and shake', language: 'Language', close: 'Close', privacy: 'Privacy policy', licenses: 'Open source licences',
+  paused: 'Paused', resume: 'Resume', quit: 'End run', sound: 'Sound', music: 'Music', haptics: 'Vibration', calm: 'Reduce flashes and shake', language: 'Language', close: 'Close', privacy: 'Privacy policy', licenses: 'Open source licenses',
   max: 'Max', themes: 'Themes', locked: 'Reach stage {n}',
   noGl: 'This device cannot run the game (WebGL2 is missing). Please update Android System WebView.',
   perk: {

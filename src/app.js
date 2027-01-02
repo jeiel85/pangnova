@@ -30,6 +30,7 @@ let mode = 'title';
 let cards = [];
 const held = new Map(); // fingers on the field, by pointer id
 let shownScore = 0;
+let idle = 0; // seconds until the next ripple on a waiting screen
 let timeScale = 1;
 let slow = 0;
 let lastSecond = 0;
@@ -66,6 +67,7 @@ function layout() {
 function applySettings() {
   audio.sound = save.sound;
   audio.music = save.music;
+  audio.theme = save.theme;
   audio.apply();
   haptics.enabled = save.haptics;
   scene.calm = save.calm;
@@ -74,7 +76,7 @@ function applySettings() {
 
 // Raises words out of the pins. Words on separate lines share the height.
 function letter(text, { at = 0.42, tall = 150, wide = 0.84 } = {}) {
-  const rows = String(text).split('\n');
+  const rows = String(text).toUpperCase().split('\n');
   const each = tall / (rows.length > 1 ? rows.length * 0.78 : 1);
   scene.say(text === '' ? [] : rows.map((row, i) => ({
     text: row, x: sim.w / 2, y: sim.h * at + (i - (rows.length - 1) / 2) * each * 1.16, width: sim.w * wide, height: each,
@@ -105,7 +107,6 @@ function goHome() {
   mode = 'title';
   hud.playing(false);
   hud.banner(null);
-  audio.playing = true;
   newRun();
   showTitle();
 }
@@ -130,7 +131,6 @@ function begin(x, y) {
 
 function startRun() {
   hud.playing(true);
-  audio.playing = true;
   newRun();
   startStage(1);
 }
@@ -195,7 +195,7 @@ function act(name, arg) {
       hud.settings(save, __VERSION__);
       break;
     case 'buy':
-      if (buyLab(save, arg)) { persist(); audio.card(); buzz('medium'); }
+      if (buyLab(save, arg)) { persist(); audio.card(); buzz('win', 0.4); }
       hud.lab(save, swatch);
       break;
     case 'theme': save.theme = arg; persist(); applySettings(); hud.lab(save, swatch); break;
@@ -224,7 +224,7 @@ function act(name, arg) {
       if (mode !== 'pick' || !c) break;
       sim.applyPerk(c.id, c.levels);
       audio.card();
-      buzz('medium');
+      buzz('thump', 0.5);
       startStage(sim.stage + 1);
       break;
     }
@@ -263,65 +263,69 @@ function count(shot) {
 function handle(e) {
   scene.consume(e, sim);
   if (mode !== 'play') return;
+  const pan = e.x === undefined ? 0 : ((e.x / sim.w) * 2 - 1) * 0.7;
   switch (e.type) {
     case 'tap':
-      audio.boom(0.7);
-      buzz('heavy');
+      audio.boom(sim.fever > 0 ? 0.35 : 0.8, pan);
+      buzz('thump', sim.fever > 0 ? 0.35 : 0.85);
       hud.banner(null);
       if (!lead) letter('');
       break;
     case 'pop':
       // The scale starts over with every bomb, so a long climb is heard as one good shot.
-      audio.pop(e.shot?.kills ?? e.chain, e.kind);
-      buzz('light');
+      audio.pop(e.shot?.kills ?? e.chain, e.kind, e.kind === 'normal' ? scene.stuff : 'jelly', pan);
+      buzz('pop', Math.min(1, 0.22 + (e.shot?.kills ?? 1) / 36));
       if (e.shot) count(e.shot);
       break;
     case 'bossHit':
-      audio.pop(e.chain, e.kind);
-      buzz('light');
+      audio.pop(Math.min(e.chain, 20), e.kind, 'rubber', pan);
+      audio.block(pan);
+      buzz('thump', 0.5);
       break;
+    case 'flee': audio.flee(pan); break;
+    case 'zap': audio.zap(pan); break;
     case 'big':
-      audio.crown();
-      buzz('heavy');
+      audio.big();
+      buzz('win', 0.8);
       hud.flash(t('big'), 'var(--gold)');
       break;
     case 'feverEnd':
       hud.flash(t('feverTotal', { n: e.shot.kills }), 'var(--gold)');
       break;
     case 'crack':
-      audio.crack();
-      if (e.giant) buzz('medium');
+      audio.crack(pan);
+      if (e.giant) buzz('pop', 0.7);
       break;
-    case 'block': audio.block(); break;
+    case 'block': audio.block(pan); break;
     case 'bomb':
       if (e.taps === 1) audio.reload();
       break;
     case 'fever':
       audio.fever();
-      buzz('success');
+      buzz('rise');
       slow = 0.3;
       hud.flash(t('feverOn'), 'var(--gold)');
       break;
     case 'surprise':
       audio.surprise();
-      buzz('medium');
+      buzz('pop', 0.8);
       hud.flash(list('surprise')[e.kind], 'var(--white)');
       break;
-    case 'splash': audio.splash(); buzz('medium'); break;
+    case 'splash': audio.splash(pan); buzz('drop', 0.5); break;
     case 'crown':
       audio.crown();
-      buzz('heavy');
+      buzz('win', 0.9);
       hud.flash(t('crown', { n: e.mult }), 'var(--gold)');
       break;
     case 'rage':
       audio.boom(1);
-      buzz('heavy');
+      buzz('thump');
       hud.flash(t('rage'), 'var(--white)');
       break;
-    case 'bossDead': audio.boom(1); buzz('heavy'); break;
+    case 'bossDead': audio.boom(1); buzz('thump'); break;
     case 'goal':
       audio.goal();
-      buzz('success');
+      buzz('win');
       slow = 0.45;
       break;
     case 'comboOff': if (sim.fever <= 0) { lead = null; letter(''); } break;
@@ -333,7 +337,7 @@ function handle(e) {
       break;
     case 'fail': {
       audio.fail();
-      buzz('fail');
+      buzz('drop');
       const alive = e.hearts > 0;
       letter(`-${e.missing}`, { tall: 130 });
       hud.banner(t(sim.spec.boss ? 'bossMissed' : 'missed', { n: e.missing }), alive ? t('retry') : '');
@@ -385,7 +389,8 @@ function draw(real) {
 }
 
 function advance(real) {
-  audio.heat = scene.heat;
+  const playing = mode === 'play' || mode === 'pause' || mode === 'pick';
+  Object.assign(audio, { playing, heat: playing ? scene.heat : 0, chain: mode === 'play' ? scene.chain : 0, hush: mode === 'pause' || slow > 0 || suspense() });
   audio.tick();
   if (mode === 'pause') { draw(real); return; }
   slow = Math.max(0, slow - real);
@@ -403,6 +408,10 @@ function advance(real) {
   for (const e of events) handle(e);
   // A fever pops several orbs a frame; raising the number once is enough.
   if (counted && lead?.kills > 2 && sim.phase === 'play') letter(lead.kills, { at: 0.46, tall: 120 + Math.min(70, lead.kills), wide: 0.72 });
+  if (mode === 'title' || mode === 'over') {
+    idle -= real;
+    if (idle <= 0) { idle = 1.6 + Math.random() * 2; scene.ripple(sim); }
+  }
   scene.update(dt, sim);
   const due = [];
   timers = timers.filter((x) => { x.left -= real; if (x.left > 0) return true; due.push(x); return false; });
@@ -428,7 +437,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (mode !== 'play' || sim.phase !== 'play') return;
   canvas.setPointerCapture(e.pointerId);
   held.set(e.pointerId, p);
-  if (!sim.tap(p.x, p.y) && sim.fever <= 0 && sim.time > 0) { audio.block(); scene.knock = 1; }
+  if (!sim.tap(p.x, p.y) && sim.fever <= 0 && sim.time > 0) { audio.empty(); scene.knock = 1; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (held.has(e.pointerId)) held.set(e.pointerId, scene.toWorld(e.clientX, e.clientY));

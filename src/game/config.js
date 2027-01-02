@@ -33,8 +33,8 @@ export const SURPRISE = { from: 2, chance: 0.7, kinds: ['rain', 'flood', 'giant'
 // From `pairFrom` on two of them can come together.
 export const TWIST = { from: 3, chance: 0.75, pairFrom: 16, pairChance: 0.55, never: [['tiny', 'jumbo']] };
 export const TWISTS = {
-  dash: { speed: 2.4, target: 1.36 },
-  tiny: { count: 1.55, size: 0.72, target: 1.48 },
+  dash: { speed: 2.4, target: 1.24 },
+  tiny: { count: 1.55, size: 0.72, target: 1.4 },
   jumbo: { count: 0.72, size: 1.6, target: 0.78 },
   dark: { target: 0.92 },
   boom: { bomb: 0.16, target: 1.1 },
@@ -55,7 +55,7 @@ export const WATER_REACH = 105;
 export const TARGET = { rise: 180, step: 1.5 };
 // How fast later stages shrink every blast. Cards grow fastest around the fifteenth stage, so
 // from there on the squeeze has to keep up, or tapping anywhere starts to work again.
-export const SQUEEZE = { step: 0.05, late: 16, lateStep: 0.09 };
+export const SQUEEZE = { step: 0.05, late: 16, lateStep: 0.07 };
 
 export function stageSpec(n) {
   const boss = n % BOSS_EVERY === 0 ? Object.keys(BOSSES)[(n / BOSS_EVERY - 1) % 3] : null;

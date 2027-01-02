@@ -110,7 +110,7 @@ export class Hud {
       const foot = fusion ? [FUSIONS[c.id].of.map((p) => list('perk')[p][0]).join(' + ')] : [c.id !== 'heart' && `Lv.${c.level + c.levels}`, recipe(c.id, sim)];
       const grade = fusion ? t('fusion') : `${t(c.rarity)} +${c.levels}`;
       return `<button class="card ${c.rarity}" data-act="card" data-arg="${i}"><span class="slab"></span><span class="lens"></span><b>${name}<i>${grade}</i></b><em>${desc}</em><small>${foot.filter(Boolean).join(' · ')}</small></button>`;
-    }).join('')}`, 'mid');
+    }).join('')}`, 'mid cards');
     return [...this.el.screen.querySelectorAll('.lens')];
   }
 
