@@ -17,15 +17,16 @@ const BOSS_COOLDOWN = 0.12;
 
 const next = (from) => ({ link: from.link + 1, shot: from.shot });
 
-export function worldSize(aspect) {
+export function worldSize(aspect, area = WORLD_AREA) {
   const a = Math.min(2.4, Math.max(0.38, aspect));
-  const w = Math.sqrt(WORLD_AREA * a);
-  return { w, h: WORLD_AREA / w };
+  const w = Math.sqrt(area * a);
+  return { w, h: area / w };
 }
 
 export class Sim {
-  constructor({ aspect = 0.5, seed = 1, lab = {} } = {}) {
+  constructor({ aspect = 0.5, seed = 1, lab = {}, area = WORLD_AREA } = {}) {
     this.rng = createRng(seed);
+    this.area = area;
     this.setAspect(aspect);
     this.lab = { radius: 0, heart: 0, head: 0, dust: 0, ...lab };
     this.perks = Object.fromEntries(Object.keys(PERKS).map((k) => [k, 0]));
@@ -48,7 +49,7 @@ export class Sim {
   }
 
   setAspect(aspect) {
-    const { w, h } = worldSize(aspect);
+    const { w, h } = worldSize(aspect, this.area);
     this.w = w;
     this.h = h;
   }
@@ -224,7 +225,8 @@ export class Sim {
   }
 
   step(dt) {
-    if (this.phase === 'idle' || this.phase === 'clear' || this.phase === 'fail') return;
+    if (this.phase === 'idle' || this.phase === 'clear') return;
+    if (this.phase === 'fail') { this.moveOrbs(dt); return; } // what got away wanders on
     if (this.phase === 'play') this.stepClock(dt);
     this.moveOrbs(dt);
     this.stepBlasts(dt);
@@ -448,7 +450,7 @@ export class Sim {
     if (shot) shot.kills += 1;
     const gain = this.addScore(o.kind === 'gold' ? 5 * (jackpot ? FUSIONS.jackpot.score : 1) : 1);
     this.events.push({
-      type: 'pop', x: o.x, y: o.y, kind: o.kind, color: o.color, chain: this.chain, gain, shot,
+      type: 'pop', orb: o, x: o.x, y: o.y, kind: o.kind, color: o.color, chain: this.chain, gain, shot,
       finale: !shot,
     });
     if (!this.spec.boss && this.popped === this.spec.target) this.events.push({ type: 'goal' });
@@ -538,6 +540,14 @@ export class Sim {
         life: SHARD_LIFE, color: o.color, from,
       });
     }
+  }
+
+  // The run is over: everything still on the field goes off at once, for show.
+  leave() {
+    for (const o of this.orbs) if (o.birth <= 0) this.events.push({ type: 'pop', orb: o, x: o.x, y: o.y, kind: o.kind === 'water' ? 'normal' : o.kind, color: o.color, chain: 0, gain: 0, shot: null, finale: true });
+    this.orbs = [];
+    this.boss = null;
+    this.phase = 'fail';
   }
 
   // The shield covers the boss except for one turning gap.

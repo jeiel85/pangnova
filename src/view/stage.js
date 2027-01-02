@@ -40,7 +40,10 @@ export class Stage {
     this.arcs = [];
     this.flares = [];
     this.lines = [];
-    this.time = 0;
+    this.time = Math.random() * 60;
+    this.glow = 0;
+    this.dim = 0; // 0..1, lamps turned down behind a menu
+    this.dimTo = 0;
     this.shake = 0;
     this.kick = 0;
     this.heat = 0;
@@ -175,6 +178,7 @@ export class Stage {
 
   burst(e, sim, R) {
     const { candy } = this.look;
+    if (e.orb && this.ghosts.length < 40) this.ghosts.push({ o: e.orb, t: 0 });
     const gold = e.kind === 'gold' || e.kind === 'crown';
     const color = gold ? GOLD : e.kind === 'bomb' ? EMBER : e.kind === 'bolt' ? ICE : candy[e.color];
     const stuff = gold || e.kind === 'giant' || e.kind === 'split' ? 'jelly' : this.stuff;
@@ -241,6 +245,7 @@ export class Stage {
       }
       if (f.r > f.max) this.front = null;
     }
+    this.glow = ease(this.glow, this.lines.length ? 1 : 0, 9);
     this.board.write(this.wave, this.lines);
     this.wave.step(dt, this.calm);
     this.bodies.update(dt, sim, this.stuff === 'metal' || this.stuff === 'marble' || this.stuff === 'night');
@@ -265,6 +270,8 @@ export class Stage {
       for (const it of this[key]) it.life -= dt;
       this[key] = this[key].filter((it) => it.life > 0);
     }
+    for (const g of this.ghosts) g.t += dt / 0.075;
+    this.ghosts = this.ghosts.filter((g) => g.t < 1);
     for (const s of this.skins) s.t += dt / s.max;
     this.skins = this.skins.filter((s) => s.t < 1);
   }
@@ -297,18 +304,26 @@ export class Stage {
     for (const b of sim.blasts) {
       const end = GROW + b.hold;
       const out = b.t > end ? Math.max(0, 1 - (b.t - end) / SHRINK) : 1;
-      const k = (1.05 + 1.5 * Math.max(0, 1 - b.t / 0.16)) * out * crowd * (this.calm ? 0.72 : 1);
+      const k = (1.05 + 1.5 * Math.max(0, 1 - b.t / 0.16)) * out * crowd * (this.calm ? 0.72 : 1) * (1 - 0.42 * this.open);
       const color = b.from.link === 0 && b.color === 0 ? WARM : mix(candy[b.color], WARM, white);
       this.light(R.lights, b.x, b.y, b.r, Math.max(b.r + 42, b.R * 2.1 + 34), color, k, 1);
     }
     for (const f of this.flares) this.light(R.lights, f.x, f.y, 0, f.r, f.color, 1.6 * (f.life / f.max) ** 2 * (this.calm ? 0.5 : 1), 0);
+    // Raised lettering lights the pins round it.
+    for (const { x, y, width, height } of this.lines) {
+      const n = Math.max(1, Math.round(width / height));
+      for (let i = 0; i < n; i++) this.light(R.lights, x + ((i + 0.5) / n - 0.5) * width * 0.9, y, 0, height * 1.05, look.letter, 0.2 * this.glow * look.bulb * (1 - this.open), 0);
+    }
     for (const a of this.arcs) this.light(R.lights, (a.x + a.tx) / 2, (a.y + a.ty) / 2, 0, 90, ICE, 0.7 * (a.life / a.max), 0);
 
     const night = sim.spec?.twist === 'dark' && sim.phase === 'play' ? 1 : 0;
     this.dark = (this.dark ?? 0) + (night - (this.dark ?? 0)) * 0.08;
-    const dim = 1 - 0.72 * this.dark * (1 - this.open);
+    const lamp = 1 - 0.80 * this.dim;
+    const dim = (1 - 0.72 * this.dark * (1 - this.open)) * lamp;
 
-    for (const o of sim.orbs) this.orb(R, o, sim);
+    for (const o of sim.orbs) this.orb(R, o);
+    // For a few frames after it is hit an orb is still there, blown up to bursting.
+    for (const g of this.ghosts) this.orb(R, g.o, g.t);
     if (sim.boss) this.boss(R, sim.boss);
     for (const s of sim.shards) {
       const a = Math.atan2(s.vy, s.vx);
@@ -352,15 +367,15 @@ export class Stage {
       zoom: 1 + this.shake ** 2 * 0.012,
       shake: [Math.sin(time * 67) * wob, Math.cos(time * 79) * wob],
       amb: lerp(look.amb, look.fever.amb).map((v) => v * dim),
-      key: lerp(look.key, look.fever.key).map((v) => v * (1 - 0.86 * this.dark * (1 - open))),
-      gap: lerp(look.gap, look.fever.gap), pin: look.pin, letter: look.letter,
-      body: [0.34, 0.62].map((v) => v * (1 - 0.9 * this.dark * (1 - open))),
+      key: lerp(look.key, look.fever.key).map((v) => v * (1 - 0.86 * this.dark * (1 - open)) * lamp),
+      gap: lerp(look.gap, look.fever.gap), pin: look.pin, letter: lerp(look.letter, look.fever.letter), ink: look.bulb * (1 - 0.75 * open) * (1 - 0.5 * this.dim),
+      body: [0.34, 0.62].map((v) => v * (1 - 0.9 * this.dark * (1 - open)) * lamp),
       open, glow: 1.7, film: sim.blasts.length > 0, haze: 0.10 + 0.06 * this.chain, lip: 1,
       candy: candy.flat(), dark: this.dark * (1 - open), gaugeCol: look.gauge,
     };
   }
 
-  orb(R, o, sim) {
+  orb(R, o, burst = 0) {
     if (o.birth > SPAWN.rest) return;
     const b = this.bodies.of(o);
     const age = 1 - Math.max(0, o.birth) / SPAWN.rest;
@@ -369,7 +384,7 @@ export class Stage {
     if (size <= 0.02) return;
     const { candy } = this.look;
     let color = candy[o.color];
-    let r = o.r * 1.08;
+    let r = o.r * (1.08 + 0.42 * burst);
     const stuff = o.kind === 'normal' ? STUFF[this.stuff] : 0;
     let x = o.x + b.ox;
     let y = o.y + b.oy;

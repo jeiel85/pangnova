@@ -1,17 +1,17 @@
 // Controller: input, game flow, and wiring between the simulation and the views.
-import '@fontsource/black-han-sans/latin-400.css';
-import '@fontsource/black-han-sans/korean-400.css';
 import { App as Native } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Sim } from './game/sim.js';
-import { DEBUT } from './game/config.js';
+import { DEBUT, FEVER } from './game/config.js';
 import { buyLab, loadSave, recordRun, writeSave } from './game/save.js';
 import { Scene } from './view/scene.js';
+import { Demo } from './view/demo.js';
 import { Hud } from './view/hud.js';
 import { Audio } from './platform/audio.js';
 import { buzz, haptics } from './platform/haptics.js';
 import { detectLang, formatNumber, getLang, list, setLang, t } from './i18n.js';
-import fontLicense from '@fontsource/black-han-sans/LICENSE?raw';
+import paperlogy from './fonts/LICENSE-Paperlogy.txt?raw';
+import pretendard from './fonts/LICENSE-Pretendard.txt?raw';
 import capacitorLicense from '@capacitor/core/LICENSE?raw';
 import privacyKo from '../docs/privacy.ko.txt?raw';
 import privacyEn from '../docs/privacy.en.txt?raw';
@@ -25,7 +25,8 @@ const audio = new Audio();
 const hud = new Hud(act);
 let scene;
 let sim = null;
-let mode = 'title'; // title | play | pick | over | menu | pause
+// title: stage 1 is on the table and waits for the first bomb | play | pick | over | menu | pause
+let mode = 'title';
 let cards = [];
 const held = new Map(); // fingers on the field, by pointer id
 let shownScore = 0;
@@ -34,20 +35,27 @@ let slow = 0;
 let lastSecond = 0;
 let timers = [];
 let seedCounter = 0;
-let lead = null; // the bomb whose count is on screen
+let lead = null; // the bomb whose count is on the board
 let leadAt = 0;
 let counted = false; // the count changed in this frame
+let ui = {};
 
 const after = (sec, fn) => timers.push({ left: sec, fn });
 const persist = () => writeSave(localStorage, save);
 const newSeed = () => (Date.now() + seedCounter++ * 7919) >>> 0;
+const unit = () => Math.min(window.innerWidth * 0.01, window.innerHeight * 0.0062);
 
+// The strip above the field holds the numbers, the one below holds the bombs. The title uses
+// the same layout, so nothing moves when the first bomb lands.
 function field() {
-  const u = Math.min(window.innerWidth * 0.01, window.innerHeight * 0.0062);
-  const css = getComputedStyle(document.getElementById('hud'));
-  const top = parseFloat(css.paddingTop) || 0;
-  const y = mode === 'title' ? 0 : top + u * 30;
-  return { x: 0, y, w: window.innerWidth, h: window.innerHeight - y };
+  const u = unit();
+  const css = getComputedStyle(document.documentElement);
+  const inset = (k) => parseFloat(css.getPropertyValue(k)) || 0;
+  const top = inset('--inset-top') + u * 25;
+  const bottom = inset('--inset-bottom') + u * 15;
+  ui.dial = { x: window.innerWidth / 2, y: top - u * 12, r: u * 10.5, part: 1 };
+  ui.lamps = { x: window.innerWidth / 2, y: window.innerHeight - bottom + u * 8, r: u * 4.1, n: 3, full: 3, part: 0 };
+  return { x: 0, y: top, w: window.innerWidth, h: window.innerHeight - top - bottom };
 }
 
 function layout() {
@@ -64,49 +72,18 @@ function applySettings() {
   scene.setTheme(save.theme);
 }
 
-// Title screen background: the game playing itself, silently.
-function startAttract() {
-  mode = 'title';
-  const f = field();
-  sim = new Sim({ aspect: f.w / f.h, seed: newSeed(), lab: { radius: 6 } });
-  sim.startStage(9 + Math.floor(Math.random() * 5) * 5 % 4);
-  timers = [];
-  scene.reset(sim);
-  layout();
-  attractTap();
+// Raises words out of the pins. Words on separate lines share the height.
+function letter(text, { at = 0.42, tall = 150, wide = 0.84 } = {}) {
+  const rows = String(text).split('\n');
+  const each = tall / (rows.length > 1 ? rows.length * 0.78 : 1);
+  scene.say(text === '' ? [] : rows.map((row, i) => ({
+    text: row, x: sim.w / 2, y: sim.h * at + (i - (rows.length - 1) / 2) * each * 1.16, width: sim.w * wide, height: each,
+  })));
 }
+const stack = (words) => (getLang() === 'en' ? words.replace(' ', '\n') : words);
 
-function attractTap() {
-  after(0.8, () => {
-    if (sim.phase === 'clear' || sim.phase === 'fail') { startAttract(); return; }
-    sim.tap(sim.w * Math.random(), sim.h * (0.25 + Math.random() * 0.6));
-    attractTap();
-  });
-}
-
-function goHome() {
-  hud.el.hud.hidden = true;
-  hud.banner(null);
-  hud.hint(null);
-  hud.comboOff();
-  audio.playing = true;
-  startAttract();
-  hud.title(save);
-}
-
-function startRun() {
-  mode = 'play';
-  hud.el.hud.hidden = false;
-  const f = field();
-  sim = new Sim({ aspect: f.w / f.h, seed: newSeed(), lab: save.lab });
-  shownScore = 0;
-  hud.hide();
-  audio.playing = true;
-  startStage(1);
-}
-
-function startStage(n, again = false) {
-  mode = 'play';
+// Puts stage n on the table. Nothing else happens until the first bomb.
+function deal(n, again = false) {
   timers = [];
   lead = null;
   slow = 0;
@@ -115,16 +92,63 @@ function startStage(n, again = false) {
   sim.startStage(n, again);
   scene.reset(sim);
   layout();
+}
+
+function newRun() {
+  const f = field();
+  sim = new Sim({ aspect: f.w / f.h, seed: newSeed(), lab: save.lab });
+  shownScore = 0;
+  deal(1);
+}
+
+function goHome() {
+  mode = 'title';
+  hud.playing(false);
+  hud.banner(null);
+  audio.playing = true;
+  newRun();
+  showTitle();
+}
+
+function showTitle() {
+  mode = 'title';
+  scene.dim = 0;
+  scene.windows = [];
+  letter(t('title'), { at: 0.3, tall: 170, wide: 0.86 });
+  hud.title(save);
+}
+
+// The first bomb on the title is the first bomb of the run.
+function begin(x, y) {
+  mode = 'play';
   hud.hide();
-  hud.comboOff();
-  const boss = sim.spec.boss;
+  hud.playing(true);
+  letter('');
+  const thrown = sim.tap(x, y);
+  if (!thrown) throw new Error('The first bomb did not go off');
+}
+
+function startRun() {
+  hud.playing(true);
+  audio.playing = true;
+  newRun();
+  startStage(1);
+}
+
+function startStage(n, again = false) {
+  mode = 'play';
+  deal(n, again);
+  hud.hide();
+  scene.dim = 0;
+  scene.windows = [];
+  const { boss, twist, target, time } = sim.spec;
   const debut = Object.keys(DEBUT).find((k) => DEBUT[k] === n);
-  const goal = boss ? t('bossGoal') : t('goal', { n: sim.spec.target, s: sim.spec.time });
-  const [name, about] = list('twist')[sim.spec.twist] ?? [];
-  const lines = [about, debut && list('debut')[debut], goal].filter(Boolean);
-  hud.banner(boss ? t('boss') : name ?? `${t('stage')} ${n}`, lines.join('<br>'), boss);
-  after(lines.length > 1 || boss ? 1.6 : 0.8, () => hud.banner(null));
-  hud.hint(save.runs < 2 && n < 4 ? t(['hint', 'bigHint', 'feverHint'][n - 1], { n: sim.big }) : null);
+  const [name, about] = list('twist')[twist] ?? [];
+  const tip = save.runs < 2 && { 2: t('bigHint', { n: sim.big }), 3: t('feverHint') }[n];
+  const lines = [about, debut && list('debut')[debut], boss ? t('bossGoal') : t('goal', { n: target, s: time }), tip].filter(Boolean);
+  letter(boss ? t('boss') : name ? stack(name) : `${t('stage')}\n${n}`);
+  hud.banner('', lines.join('<br>'));
+  after(lines.length > 1 || boss ? 1.9 : 1, () => { if (!sim.started) letter(''); });
 }
 
 function endRun() {
@@ -133,31 +157,48 @@ function endRun() {
   const result = recordRun(save, sim);
   persist();
   hud.banner(null);
-  hud.hint(null);
-  hud.comboOff();
-  shownScore = sim.score;
+  hud.playing(false);
+  scene.dim = 0.3;
+  sim.leave(); // an empty table for the score
+  letter(formatNumber(sim.score), { at: 0.3, tall: 130, wide: 0.9 });
   hud.over(sim, result);
+}
+
+function showLab() {
+  mode = 'menu';
+  scene.dim = 1;
+  letter('');
+  hud.lab(save, swatch);
+}
+
+const rooms = {};
+function swatch(theme) {
+  if (!rooms[theme]) {
+    const demo = new Demo('radius', theme);
+    for (let i = 0; i < 46; i++) demo.update(1 / 60);
+    rooms[theme] = scene.picture(demo, 180);
+  }
+  return rooms[theme];
 }
 
 function act(name, arg) {
   audio.unlock();
   if (name !== 'card') audio.click();
   switch (name) {
-    case 'play': startRun(); break;
-    case 'home':
-      if (mode === 'menu') { mode = 'title'; hud.title(save); } else goHome();
-      break;
-    case 'lab':
-      if (mode === 'over') goHome();
+    case 'play': if (mode === 'title') begin(sim.w / 2, sim.h / 2); else startRun(); break;
+    case 'home': if (mode === 'menu' && !sim.started) { newRun(); showTitle(); } else goHome(); break;
+    case 'lab': showLab(); break;
+    case 'settings':
       mode = 'menu';
-      hud.lab(save);
+      scene.dim = 1;
+      letter('');
+      hud.settings(save, __VERSION__);
       break;
-    case 'settings': mode = 'menu'; hud.settings(save, __VERSION__); break;
     case 'buy':
       if (buyLab(save, arg)) { persist(); audio.card(); buzz('medium'); }
-      hud.lab(save);
+      hud.lab(save, swatch);
       break;
-    case 'theme': save.theme = arg; persist(); applySettings(); hud.lab(save); break;
+    case 'theme': save.theme = arg; persist(); applySettings(); hud.lab(save, swatch); break;
     case 'toggle':
       save[arg] = !save[arg];
       persist();
@@ -173,10 +214,10 @@ function act(name, arg) {
       break;
     case 'privacy': hud.text(t('privacy'), getLang() === 'ko' ? privacyKo : privacyEn); break;
     case 'licenses':
-      hud.text(t('licenses'), `Black Han Sans\n${fontLicense}\n\nCapacitor\n${capacitorLicense}`);
+      hud.text(t('licenses'), `Paperlogy\n${paperlogy}\n\nPretendard\n${pretendard}\n\nCapacitor\n${capacitorLicense}`);
       break;
     case 'pause': pause(); break;
-    case 'resume': mode = 'play'; hud.hide(); break;
+    case 'resume': mode = 'play'; scene.dim = 0; hud.hide(); break;
     case 'quit': endRun(); break;
     case 'card': {
       const c = cards[Number(arg)];
@@ -195,7 +236,19 @@ function pause() {
   if (mode !== 'play') return;
   mode = 'pause';
   held.clear();
+  hud.banner(null);
+  scene.dim = 0.9;
   hud.pause(save);
+}
+
+function pick() {
+  mode = 'pick';
+  hud.banner(null);
+  letter('');
+  scene.dim = 0.8;
+  cards = sim.offer();
+  const lenses = hud.pick(cards, sim);
+  scene.windows = cards.map((c, i) => ({ el: lenses[i], demo: new Demo(c.id, save.theme) }));
 }
 
 // Bombs overlap: show the one that is doing best, until it goes quiet.
@@ -209,13 +262,13 @@ function count(shot) {
 
 function handle(e) {
   scene.consume(e, sim);
-  if (mode !== 'play') return; // attract mode stays silent
+  if (mode !== 'play') return;
   switch (e.type) {
     case 'tap':
       audio.boom(0.7);
       buzz('heavy');
       hud.banner(null);
-      after(1.2, () => hud.hint(null));
+      if (!lead) letter('');
       break;
     case 'pop':
       // The scale starts over with every bomb, so a long climb is heard as one good shot.
@@ -230,10 +283,10 @@ function handle(e) {
     case 'big':
       audio.crown();
       buzz('heavy');
-      hud.flash(t('big', { n: e.shot.kills }), 'var(--lemon)');
+      hud.flash(t('big'), 'var(--gold)');
       break;
     case 'feverEnd':
-      hud.flash(t('feverTotal', { n: e.shot.kills }), 'var(--lemon)');
+      hud.flash(t('feverTotal', { n: e.shot.kills }), 'var(--gold)');
       break;
     case 'crack':
       audio.crack();
@@ -247,23 +300,23 @@ function handle(e) {
       audio.fever();
       buzz('success');
       slow = 0.3;
-      hud.flash(t('feverOn'), 'var(--lemon)');
+      hud.flash(t('feverOn'), 'var(--gold)');
       break;
     case 'surprise':
       audio.surprise();
       buzz('medium');
-      hud.flash(list('surprise')[e.kind], 'var(--sky)');
+      hud.flash(list('surprise')[e.kind], 'var(--white)');
       break;
     case 'splash': audio.splash(); buzz('medium'); break;
     case 'crown':
       audio.crown();
       buzz('heavy');
-      hud.flash(t('crown', { n: e.mult }), 'var(--lemon)');
+      hud.flash(t('crown', { n: e.mult }), 'var(--gold)');
       break;
     case 'rage':
       audio.boom(1);
       buzz('heavy');
-      hud.flash(t('rage'), 'var(--coral)');
+      hud.flash(t('rage'), 'var(--white)');
       break;
     case 'bossDead': audio.boom(1); buzz('heavy'); break;
     case 'goal':
@@ -271,26 +324,19 @@ function handle(e) {
       buzz('success');
       slow = 0.45;
       break;
-    case 'comboOff': hud.comboOff(); break;
+    case 'comboOff': if (sim.fever <= 0) { lead = null; letter(''); } break;
     case 'clear':
       audio.clear();
-      hud.comboOff();
-      hud.banner(t('cleared'), e.bonus ? `${t('saved')} +${formatNumber(e.bonus)}` : '');
-      after(1, () => {
-        hud.banner(null);
-        mode = 'pick';
-        cards = sim.offer();
-        hud.pick(cards, sim);
-      });
+      letter(t('cleared'), { tall: 130 });
+      hud.banner('', e.bonus ? `${t('saved')} +${formatNumber(e.bonus)}` : '');
+      after(1.05, pick);
       break;
     case 'fail': {
       audio.fail();
       buzz('fail');
-      hud.comboOff();
       const alive = e.hearts > 0;
-      const total = sim.spec.boss ? sim.spec.bossHp : sim.spec.target;
-      const short = t(sim.spec.boss ? 'bossMissed' : 'missed', { n: e.missing });
-      hud.banner(e.missing <= total * 0.15 ? `${t('soClose')}<br>${short}` : short, alive ? t('retry') : '', true);
+      letter(`-${e.missing}`, { tall: 130 });
+      hud.banner(t(sim.spec.boss ? 'bossMissed' : 'missed', { n: e.missing }), alive ? t('retry') : '');
       after(1.5, () => (alive ? startStage(sim.stage, true) : endRun()));
       break;
     }
@@ -303,22 +349,45 @@ function suspense() {
   return mode === 'play' && sim.phase === 'play' && sim.time <= 0 && sim.fever <= 0 && !sim.goalMet && sim.remaining <= 8;
 }
 
+// Drops the resolution a step when frames keep coming late, so a slow phone stays smooth.
+const pace = { late: 0, seen: 0 };
+function watchPace(gap) {
+  if (gap > 0.1 || document.hidden) return;
+  pace.seen += 1;
+  if (gap > 0.021) pace.late += 1;
+  if (pace.seen < 90) return;
+  if (pace.late > 36 && scene.quality > 0.55) { scene.quality -= 0.15; layout(); }
+  pace.seen = 0;
+  pace.late = 0;
+}
+
 let prev = performance.now();
 const timing = { ms: 0 };
 let manual = false; // dev: captures step the clock themselves
 function frame(now) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.05, (now - prev) / 1000);
+  const gap = (now - prev) / 1000;
   prev = now;
+  if (manual) return;
+  watchPace(gap);
   const t0 = performance.now();
-  if (!manual) advance(real);
+  advance(Math.min(0.05, gap));
   timing.ms = performance.now() - t0;
+}
+
+function draw(real) {
+  scene.tick(real);
+  const fever = sim.fever > 0;
+  const on = mode === 'play' || mode === 'pause' || mode === 'pick';
+  Object.assign(ui.dial, { part: fever ? sim.fever / FEVER.time : sim.time / sim.spec.time, hot: fever, late: !fever && sim.started && sim.time < 5 && sim.phase === 'play' });
+  Object.assign(ui.lamps, { n: sim.hold, full: sim.taps, part: sim.reload / sim.reloadTime, hot: fever });
+  scene.render(sim, on ? ui : {});
 }
 
 function advance(real) {
   audio.heat = scene.heat;
   audio.tick();
-  if (mode === 'pause') { scene.render(sim); return; }
+  if (mode === 'pause') { draw(real); return; }
   slow = Math.max(0, slow - real);
   const wanted = slow > 0 ? 0.25 : suspense() ? 0.45 : 1;
   timeScale += (wanted - timeScale) * Math.min(1, real * 14);
@@ -332,8 +401,8 @@ function advance(real) {
   sim.events = [];
   counted = false;
   for (const e of events) handle(e);
-  // A fever pops several orbs a frame; drawing the number once is enough.
-  if (counted) hud.combo(lead.kills);
+  // A fever pops several orbs a frame; raising the number once is enough.
+  if (counted && lead?.kills > 2 && sim.phase === 'play') letter(lead.kills, { at: 0.46, tall: 120 + Math.min(70, lead.kills), wide: 0.72 });
   scene.update(dt, sim);
   const due = [];
   timers = timers.filter((x) => { x.left -= real; if (x.left > 0) return true; due.push(x); return false; });
@@ -346,16 +415,20 @@ function advance(real) {
     if (second !== lastSecond && second > 0 && second <= 3) audio.second();
     lastSecond = second;
   }
-  scene.render(sim);
+  draw(real);
 }
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
+  const p = scene.toWorld(e.clientX, e.clientY);
+  if (mode === 'title') {
+    if (p.y >= 0 && p.y <= sim.h) begin(p.x, p.y);
+    return;
+  }
   if (mode !== 'play' || sim.phase !== 'play') return;
   canvas.setPointerCapture(e.pointerId);
-  const p = scene.toWorld(e.clientX, e.clientY);
   held.set(e.pointerId, p);
-  if (!sim.tap(p.x, p.y) && sim.fever <= 0 && sim.time > 0) { audio.block(); hud.empty(); }
+  if (!sim.tap(p.x, p.y) && sim.fever <= 0 && sim.time > 0) { audio.block(); scene.knock = 1; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (held.has(e.pointerId)) held.set(e.pointerId, scene.toWorld(e.clientX, e.clientY));
@@ -379,12 +452,12 @@ async function boot() {
     scene = new Scene(canvas);
   } catch (err) {
     console.error(err);
-    hud.show(`<h2>${t('noGl')}</h2>`);
+    hud.message(t('noGl'));
     return;
   }
   applySettings();
-  // The word texture needs the display font; fall back to the system font if it fails.
-  await document.fonts.load('40px "Black Han Sans"', '팡P').catch((err) => console.warn('Font load failed', err));
+  // The pins need the display font; fall back to the system font if it fails.
+  await Promise.all([document.fonts.load('40px Display', 'P1'), document.fonts.load('40px Text', '팡')]).catch((err) => console.warn('Font load failed', err));
   goHome();
   if (Capacitor.isNativePlatform()) Native.addListener('backButton', onBack);
   requestAnimationFrame(frame);
@@ -392,5 +465,5 @@ async function boot() {
 boot();
 
 if (import.meta.env.DEV) {
-  window.__pn = { timing, set manual(v) { manual = v; }, advance, get sim() { return sim; }, get mode() { return mode; }, scene, save, act, startStage, applySettings, hud, audio };
+  window.__pn = { timing, set manual(v) { manual = v; }, advance, get sim() { return sim; }, get mode() { return mode; }, scene, save, act, startStage, applySettings, hud, audio, begin, goHome, pick };
 }

@@ -23,8 +23,9 @@ void main(){
   float hx=texture(uWave,waveUv(base+vec2(e,0))).r-texture(uWave,waveUv(base-vec2(e,0))).r;
   float hy=texture(uWave,waveUv(base+vec2(0,e))).r-texture(uWave,waveUv(base-vec2(0,e))).r;
   float h=clamp(wv.r,-7.,26.);
+  float ink=smoothstep(.30,.62,wv.g);                // a bulb is on or off, hardly ever in between
   // soft tips spread when they are pressed, so a flattened patch closes up
-  float rho=pitch*(.475+max(0.,h)*.0035+smoothstep(0.,5.,-h)*.055);
+  float rho=pitch*(.475+max(0.,h)*.0035+max(smoothstep(0.,5.,-h)*.055,ink*.045));
   float lift=max(0.,h)*.62;
   vec2 tip=base-vec2(hx*.10,lift+hy*.10);
   vLen=(lift+max(0.,h)*.05)/rho;
@@ -34,12 +35,13 @@ void main(){
   vec3 light; vec2 from;
   gather(base,pitch*2.2,light,from);
   float inside=smoothstep(0.,pitch*1.6,min(min(base.x-uFrame.x,uFrame.z-base.x),min(base.y-uFrame.y,uFrame.w-base.y)));
-  float ink=wv.g;
   vCol=mix(uPinA,uPinB,ink);
-  vLight=light;
+  vLight=soft(light)*1.18;
   vDir=normalize(vec3(from*1.5,.62));
   float slope=clamp(dot(vec2(hx,hy),KEY.xy)*-.10,-.5,.9);
-  vMix=vec4(slope, h, mix(.34,1.,inside), ink);
+  // a gleam runs along the lettering now and then
+  float gleam=pow(max(0.,sin(base.x*.011-base.y*.006-uTime*1.9)),24.);
+  vMix=vec4(slope, h, mix(.10,1.,inside), ink*(1.+.9*gleam));
   // the lamp pools on the upper left of the bed and falls off towards the near corner
   vec2 f=(base-uFrame.xy)/(uFrame.zw-uFrame.xy);
   vMix.z*=mix(1.55,.55,smoothstep(.05,1.15,length((f-vec2(.26,.20))*vec2(.85,1.05))));
@@ -53,6 +55,7 @@ flat in float vLen;
 flat in vec3 vCol; flat in vec3 vLight; flat in vec3 vDir; flat in vec4 vMix;
 uniform float uOpen;
 uniform float uGlow;
+uniform float uInk;
 ${LIB}
 out vec4 o;
 void main(){
@@ -79,12 +82,14 @@ void main(){
   room*=in_*(1.+clamp(h,-6.,14.)*.045);
   room*=1.-lit*.35*(1.-uOpen);
   vec3 c=vCol*(room+vLight*(.30+.95*ld)*uGlow);
-  c+=vCol*ink*(.34+.25*kd);                        // lettering glows a little by itself
+  // lettering is made of lit bulbs: white in the middle, colour towards the rim
+  float core=max(0.,1.-length(q+vec2(.10,.14))*.92);
+  c+=(vCol*(.72+.5*kd+1.1*core)+mix(vCol,vec3(1.,.95,.84),.72)*core*core*4.6)*ink*uInk;
   c+=(uKey*ks*.9*in_+vLight*ls*.55);
   // rim darkening sells the gap between neighbours
   c*=mix(mix(.42,.80,lit),1.,smoothstep(1.02,.55,d));
   vec3 s=vCol*(uAmb*.5+uKey*max(0.,.55+.45*q.x*KEY.x)*.45+vLight*.45)*in_;
-  s+=vCol*ink*.20;
+  s+=vCol*ink*.55*uInk;
   s*=(1.-.62*clamp(q.y/(vLen+.6),0.,1.))*(1.-.55*q.x*q.x);
   c=mix(s,c,tip);
   o=vec4(tone(c)*a,a);

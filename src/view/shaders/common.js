@@ -33,6 +33,8 @@ vec3 tone(vec3 c){
   vec3 h=c/max(m,1e-4);
   return mix(h,vec3(1.),smoothstep(1.5,5.5,m)*.8)*k;
 }
+// Many blasts on one spot stay coloured instead of burning out.
+vec3 soft(vec3 l){ return l/(1.+.42*max(l.r,max(l.g,l.b))); }
 float hash(float n){ return fract(sin(n*78.233)*43758.5453); }
 float hash2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){

@@ -34,6 +34,8 @@ export async function withGame({ width, height, dpr = 1, locale = 'ko-KR', path 
     page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto(`http://127.0.0.1:${server.config.server.port}${path}`);
+    // A page that fails to start is reported at once instead of after every wait has run out.
+    await page.waitForFunction(() => window.__pn?.sim, null, { timeout: 8000 }).catch(() => { throw new Error(`The game did not start:\n${errors.join('\n').slice(0, 1500)}`); });
     await fn(page, browser);
     if (errors.length) throw new Error(`Page errors:\n${errors.join('\n')}`);
   } finally {

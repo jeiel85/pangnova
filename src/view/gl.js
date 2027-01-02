@@ -79,6 +79,11 @@ export class Target {
     this.frame = gl.createFramebuffer();
   }
 
+  free() {
+    this.gl.deleteTexture(this.texture);
+    this.gl.deleteFramebuffer(this.frame);
+  }
+
   size(w, h) {
     if (w === this.w && h === this.h) return;
     const { gl } = this;

@@ -19,14 +19,15 @@ flat out vec3 vLight; flat out vec3 vDir; flat out mat2 vInv; flat out float vPx
 void main(){
   int kind=int(mod(aCol.a,16.));
   float pad=kind==9?2.5:kind==6?2.3:kind==0?1.25:1.75;
-  vQ=corner*pad; vShape=aShape; vCol=aCol; vFace=aFace; vMore=aMore;
+  float long_=1.+abs(aShape.y)*1.3;   // room for the stretched body
+  vQ=corner*pad*long_; vShape=aShape; vCol=aCol; vFace=aFace; vMore=aMore;
   float R=aBody.z*aShape.w;
   float c=cos(aShape.x), s=sin(aShape.x), k=1.+aShape.y;
   mat2 rot=mat2(c,s,-s,c);
   vInv=rot*mat2(1./k,0,0,k)*transpose(rot);
   vec3 light; vec2 from;
   gather(aBody.xy,max(14.,aBody.z*1.1),light,from);
-  vLight=light; vDir=vec3(from,sqrt(max(.05,1.-dot(from,from))));
+  vLight=soft(light)*1.25; vDir=vec3(from,sqrt(max(.05,1.-dot(from,from))));
   vec2 w=aBody.xy+vQ*R-vec2(0.,aBody.w);
   vPx=1./max(1.,R*abs(uView.x)*600.);
   gl_Position=vec4(w*uView.xy+uView.zw,0,1);

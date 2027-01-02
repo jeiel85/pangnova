@@ -1,7 +1,7 @@
 import { HEAD, LIB } from './common.js';
 
 // Everything that flies, spreads or flashes for a moment.
-export const SHAPE = { shadow: 0, glow: 1, ring: 2, drop: 3, shred: 4, shard: 5, chip: 6, puff: 7, skin: 8, line: 9, glint: 10 };
+export const SHAPE = { shadow: 0, glow: 1, ring: 2, drop: 3, shred: 4, shard: 5, chip: 6, puff: 7, skin: 8, line: 9, glint: 10, lamp: 11, dial: 12 };
 export const FX_FLOATS = 13;
 
 export const FX_VS = `${HEAD}
@@ -114,6 +114,42 @@ void main(){
     float y=abs(p.y), f=exp(-y*y*26.);
     float fade=1.-smoothstep(.86,1.,abs(p.x));
     add=(f*1.5+max(0.,1.-y)*max(0.,1.-y)*.45)*fade; col=mix(c,vec3(1.),f);
+  }
+  else if(s==11){
+    // a bomb in waiting: a glass ball that fills with light from the bottom up
+    a=1.-smoothstep(1.-aa*1.4,1.,d);
+    vec3 n=normalize(vec3(p,sqrt(max(0.,1.-d*d))+.04));
+    float kd=max(0.,dot(n,KEY)), fres=pow(max(0.,1.-n.z),1.6);
+    float level=1.-2.*k+.05*sin(p.x*5.+uTime*5.)*step(k,.995);
+    float al_=fwidth(p.y)*1.5;
+    float in_=k>.995?1.:k<.005?0.:smoothstep(level-al_,level+al_,p.y);
+    vec3 glass=vec3(.16,.13,.30)*(.35+.9*kd)+vec3(.55,.5,.85)*fres*.55;
+    float core=max(0.,1.-length(p-vec2(.16,.20))*.95);
+    vec3 lit=c*(.55+.55*core)+vec3(1.,.93,.75)*pow(core,2.2)*(1.05+seed*.5)+c*fres*.5;
+    col=mix(glass,lit,in_);
+    if(k<.995) col+=c*1.1*(1.-smoothstep(0.,.10,abs(p.y-level)))*step(.005,k)*step(d,.94);
+    col+=vec3(1.)*(pow(max(0.,dot(n,normalize(KEY+vec3(0,0,1)))),70.)*1.5+.30*smoothstep(.62,.70,dot(n,KEY))*smoothstep(.97,.90,d)*(.4+.6*in_));
+  }
+  else if(s==12){
+    // the clock: a glass ring round a dark disc, emptying clockwise from the top
+    p*=1.25; d*=1.25; aa*=1.25;   // room for the glow outside the ring
+    float T=.085, x=(d-(1.-T))/T, ax=fwidth(x);
+    float ring=1.-smoothstep(1.-ax,1.,abs(x));
+    float disc=1.-smoothstep(1.-T,1.-T+aa,d);
+    float an=atan(p.x,-p.y)/TAU; an=an<0.?an+1.:an;
+    float w=fwidth(d)*.5/max(d,.1);
+    float on=k>=.999?1.:smoothstep(-w,w,k-an)*step(.001,k);
+    vec2 g=p/max(d,1e-3);
+    vec3 n=vec3(g*x,sqrt(max(0.,1.-x*x)));
+    vec3 glass=vec3(.20,.17,.36)*(.4+.9*max(0.,dot(n,KEY)))+vec3(.9)*pow(max(0.,dot(n,normalize(KEY+vec3(0,0,1)))),30.)*.5;
+    vec3 lit=c*(.8+.45*n.z)+vec3(1.)*pow(n.z,8.)*.7;
+    vec2 tp=vec2(sin(k*TAU),-cos(k*TAU))*(1.-T);
+    float tip=exp(-pow(length(p-tp)/.10,2.))*step(.004,k)*step(k,.996);
+    col=mix(vec3(.018,.012,.050)+c*.05*(1.-d),mix(glass,lit,on),ring);
+    a=max(ring,disc*.86); add=0.;
+    float halo=(exp(-abs(x)*.55)*(1.-ring)*on*.30+tip*1.3)*smoothstep(1.25,1.05,d);
+    col=col*a+c*halo;
+    o=vec4(tone(col)*vCol.a,a*vCol.a); return;
   }
   else {
     vec2 q=abs(p);

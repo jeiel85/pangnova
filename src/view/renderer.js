@@ -22,6 +22,7 @@ export class Renderer {
     this.under = new Batch([4, 4, 4, 1], 900);
     this.orbs = new Batch([4, 4, 4, 4, 4], 420);
     this.over = new Batch([4, 4, 4, 1], 1500);
+    this.top = new Batch([4, 4, 4, 1], 16);
     this.lost = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { this.init(); this.lost = false; });
@@ -38,7 +39,7 @@ export class Renderer {
     gl.bindVertexArray(this.plain);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    for (const b of [this.lights, this.under, this.orbs, this.over]) b.init(gl, this.quad);
+    for (const b of [this.lights, this.under, this.orbs, this.over, this.top]) b.init(gl, this.quad);
     this.p = {
       light: program(gl, LIGHT_VS, LIGHT_FS),
       bed: program(gl, BED_VS, BED_FS),
@@ -48,7 +49,8 @@ export class Renderer {
       fx: program(gl, FX_VS, FX_FS),
       frame: program(gl, FRAME_VS, FRAME_FS),
     };
-    this.target = new Target(gl, half);
+    this.targets = new Map(); // one light target per size: the main view and the card windows
+    this.half = half;
     this.waves = new Map(); // one height texture per grid size
     gl.enable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
@@ -64,6 +66,7 @@ export class Renderer {
     const key = `${wave.w}x${wave.h}`;
     let tex = this.waves.get(key);
     if (!tex) {
+      if (this.waves.size > 5) { for (const old of this.waves.values()) gl.deleteTexture(old); this.waves.clear(); }
       tex = gl.createTexture();
       this.waves.set(key, tex);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -73,6 +76,18 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wave.w, wave.h, gl.RGBA, gl.FLOAT, wave.out);
     return tex;
+  }
+
+  lightTarget(w, h) {
+    const key = `${w}x${h}`;
+    let t = this.targets.get(key);
+    if (!t) {
+      // Sizes only change with the window or the quality; drop what is left from before.
+      if (this.targets.size > 5) { for (const old of this.targets.values()) old.free(); this.targets.clear(); }
+      this.targets.set(key, (t = new Target(this.gl, this.half)));
+      t.size(w, h);
+    }
+    return t;
   }
 
   use(p, s, view) {
@@ -111,9 +126,9 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
 
     // 1. light
-    this.target.size(Math.ceil(box.w / LIGHT_STEP), Math.ceil(box.h / LIGHT_STEP));
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.frame);
-    gl.viewport(0, 0, this.target.w, this.target.h);
+    const target = this.lightTarget(Math.ceil(box.w / LIGHT_STEP), Math.ceil(box.h / LIGHT_STEP));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+    gl.viewport(0, 0, target.w, target.h);
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -126,7 +141,7 @@ export class Renderer {
       gl.blendEquation(gl.FUNC_ADD);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, this.target.texture);
+    gl.bindTexture(gl.TEXTURE_2D, target.texture);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     const y = this.canvas.height - box.y - box.h;
@@ -147,6 +162,7 @@ export class Renderer {
     gl.uniform4f(at.uPins, px, py, PITCH, cols);
     gl.uniform3f(at.uPinB, ...s.letter);
     gl.uniform1f(at.uOpen, s.open);
+    gl.uniform1f(at.uInk, s.ink);
     gl.uniform1f(at.uGlow, s.glow);
     gl.bindVertexArray(this.plain);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cols * rows);
@@ -157,7 +173,7 @@ export class Renderer {
     // 4. film over the joined blasts
     if (s.film) {
       at = this.use(p.film, s, view);
-      gl.uniform2f(at.uTexel, 1 / this.target.w, 1 / this.target.h);
+      gl.uniform2f(at.uTexel, 1 / target.w, 1 / target.h);
       gl.uniform1f(at.uHaze, s.haze);
       gl.uniform1f(at.uLip, s.lip);
       gl.bindVertexArray(this.plain);
@@ -181,6 +197,8 @@ export class Renderer {
       gl.bindVertexArray(this.plain);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4);
     }
+    // 8. gauges that belong to the HUD text, so they stay put when the field shakes
+    if (this.top.count) { this.use(p.fx, s, flat); this.top.draw(); }
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(null);
   }

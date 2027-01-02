@@ -1,6 +1,6 @@
 // Steps the real game frame by frame and saves pictures, so a moment can be looked at closely.
 // Usage: node scripts/film.mjs <out-prefix> [key=value ...]
-//   stage twist theme seed tap=x,y(0..1) at=0.1,0.25,... w h dpr perks=radius:3,bolt:2 crop=x,y,w,h fever=1 text=57
+//   stage twist theme seed tap=x,y(0..1) at=0.1,0.25,... w h dpr perks=radius:3,bolt:2 crop=x,y,w,h fever=1 text=57 port=8330
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { withGame } from './browser.mjs';
@@ -9,8 +9,7 @@ const [out = '.balance/film/a', ...rest] = process.argv.slice(2);
 const o = Object.fromEntries(rest.map((a) => a.split('=')));
 const num = (k, d) => (o[k] === undefined ? d : Number(o[k]));
 mkdirSync(dirname(out), { recursive: true });
-await withGame({ width: num('w', 412), height: num('h', 915), dpr: num('dpr', 2), port: 8330 }, async (page) => {
-  await page.waitForFunction(() => window.__pn?.sim);
+await withGame({ width: num('w', 412), height: num('h', 915), dpr: num('dpr', 2), port: num('port', 8330) }, async (page) => {
   await page.evaluate(async (o) => {
     await document.fonts.ready;
     __pn.manual = true;
@@ -28,7 +27,7 @@ await withGame({ width: num('w', 412), height: num('h', 915), dpr: num('dpr', 2)
       if (!o.twist || __pn.sim.spec.twist === (o.twist === 'none' ? null : o.twist)) break;
     }
     __pn.hud.banner(null);
-    __pn.hud.hint(null);
+    __pn.scene.say([]);
     for (let i = 0; i < 110; i++) __pn.advance(1 / 60);
     if (o.fever) __pn.sim.addCharge(1e6);
     if (o.text) __pn.scene.say([{ text: o.text, x: __pn.sim.w / 2, y: __pn.sim.h * 0.5, width: __pn.sim.w * 0.74, height: 170 }]);
