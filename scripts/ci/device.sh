@@ -20,18 +20,12 @@ alive() {
   front || fail "$1: the app is not in front"
 }
 
-# A paused game is a still picture, a running one never is. Without a GPU a frame takes a second or two and a key
-# is answered late, so wait for the change and say how long it took.
-still() {
-  local a b
-  a=$(adbt 30 exec-out screencap -p | md5sum); sleep 2; b=$(adbt 30 exec-out screencap -p | md5sum)
-  [ "$a" = "$b" ]
-}
+# Without a GPU a frame takes a second or two and a key is answered late, so wait for the change and say how long it took.
 wait_for() { # paused|running, what was done
   local from=$SECONDS
   while [ $((SECONDS - from)) -lt 30 ]; do
-    if still; then [ "$1" = paused ] && { echo "$2: paused after $((SECONDS - from))s"; return 0; }
-    else [ "$1" = running ] && { echo "$2: running after $((SECONDS - from))s"; return 0; }; fi
+    [ "$(adbt 30 exec-out screencap | python3 scripts/ci/paused.py)" = "$1" ] && { echo "$2: $1 after $((SECONDS - from))s"; return 0; }
+    sleep 1
   done
   shot "not-$1"; fail "$2: not $1 after 30s"
 }
