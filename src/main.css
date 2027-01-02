@@ -58,7 +58,7 @@ b,h1,h2,.btn{font-family:Display,sans-serif;font-weight:400}
 #screen>*{width:100%;max-width:calc(var(--u)*89);flex-shrink:0}
 /* Auto margins push content into place but keep the top reachable when it overflows. */
 #screen.low{background:linear-gradient(transparent 58%,rgb(7 4 26/.86) 84%)}
-#screen.mid{background:rgb(7 4 26/.34)}
+#screen.shade{background:rgb(7 4 26/.34)}
 #screen.low>:first-child,#screen.mid>:first-child{margin-top:auto}
 #screen.mid>:last-child{margin-bottom:auto}
 #screen.through{pointer-events:none}
@@ -116,8 +116,8 @@ h2{font-size:calc(var(--u)*8);line-height:1.2;text-align:center;text-shadow:0 0 
 .card::before{left:calc(var(--u)*30.5);top:calc(var(--u)*1.1);height:calc(var(--u)*1.5);width:calc(var(--u)*15)}
 .card .lens{grid-row:1/4;width:calc(var(--u)*25);height:calc(var(--u)*25);border-radius:50%;box-shadow:inset 0 0 0 calc(var(--u)*.9) rgb(255 255 255/.28),inset 0 calc(var(--u)*1.4) calc(var(--u)*3) rgb(0 0 0/.65);display:grid;place-items:center;color:var(--white)}
 .card .lens svg{width:48%;filter:drop-shadow(0 calc(var(--u)*.6) calc(var(--u)*2) rgb(0 0 0/.6))}
-.card b{font-size:calc(var(--u)*6.4);line-height:1.2;align-self:end}
-.card b i{font:calc(var(--u)*3.5)/1.5 Text,sans-serif;display:inline-block;vertical-align:.18em;margin-left:calc(var(--u)*2);padding:0 calc(var(--u)*2);border-radius:99px;background:rgb(0 0 0/.26);white-space:nowrap}
+.card b{font-size:calc(var(--u)*5.9);line-height:1.25;align-self:end;white-space:nowrap}
+.card b i{font:calc(var(--u)*3.3)/1.5 Text,sans-serif;display:inline-block;vertical-align:.18em;margin-left:calc(var(--u)*2);padding:0 calc(var(--u)*2);border-radius:99px;background:rgb(0 0 0/.26);white-space:nowrap}
 .card em{font-style:normal;font-size:calc(var(--u)*4.2);line-height:1.35}
 .card small{font-size:calc(var(--u)*3.6);line-height:1.35;align-self:start;color:rgb(255 255 255/.86)}
 .card.rare{--c:#a03cf0;--d:#54139c}

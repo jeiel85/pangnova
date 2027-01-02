@@ -114,7 +114,7 @@ function showTitle() {
   mode = 'title';
   scene.dim = 0;
   scene.windows = [];
-  letter(t('title'), { at: 0.3, tall: 170, wide: 0.86 });
+  letter(t('board'), { at: 0.3, tall: getLang() === 'en' ? 210 : 170, wide: 0.86 });
   hud.title(save);
 }
 
@@ -174,8 +174,8 @@ function showLab() {
 const rooms = {};
 function swatch(theme) {
   if (!rooms[theme]) {
-    const demo = new Demo('radius', theme);
-    for (let i = 0; i < 46; i++) demo.update(1 / 60);
+    const demo = new Demo('room', theme);
+    for (let i = 0; i < 48; i++) demo.update(1 / 60);
     rooms[theme] = scene.picture(demo, 180);
   }
   return rooms[theme];

@@ -136,7 +136,7 @@ export class Hud {
     const top = this.el.screen.scrollTop;
     this.show(`<div class="sheet"><div class="head"><h2>${t('lab')}</h2><b aria-label="${t('dust')} ${save.dust}">${ICON.star} ${save.dust.toLocaleString('en-US')}</b></div>${items}</div>
       <div class="sheet"><h2>${t('themes')}</h2><div class="themes">${themes}</div></div>
-      <button class="btn quiet" data-act="home">${t('close')}</button>`, 'mid');
+      <button class="btn quiet" data-act="home">${t('close')}</button>`, 'mid shade');
     for (const b of this.el.screen.querySelectorAll('.themes button')) b.firstElementChild.append(swatch(b.dataset.arg));
     this.el.screen.scrollTop = top;
   }
@@ -148,15 +148,15 @@ export class Hud {
   settings(save, version) {
     this.show(`<div class="sheet"><h2>${t('settings')}</h2>${this.toggles(save)}<div class="item"><p>${t('language')}</p><button class="btn quiet" data-act="lang">${getLang() === 'ko' ? '한국어' : 'English'}</button></div></div>
       <button class="btn quiet" data-act="home">${t('close')}</button>
-      <div class="links"><button data-act="privacy">${t('privacy')}</button><button data-act="licenses">${t('licenses')}</button></div><p class="note">${version}</p>`, 'mid');
+      <div class="links"><button data-act="privacy">${t('privacy')}</button><button data-act="licenses">${t('licenses')}</button></div><p class="note">${version}</p>`, 'mid shade');
   }
 
   pause(save) {
-    this.show(`<div class="sheet"><h2>${t('paused')}</h2>${this.toggles(save)}</div><button class="btn main" data-act="resume">${t('resume')}</button><button class="btn quiet" data-act="quit">${t('quit')}</button>`, 'mid');
+    this.show(`<div class="sheet"><h2>${t('paused')}</h2>${this.toggles(save)}</div><button class="btn main" data-act="resume">${t('resume')}</button><button class="btn quiet" data-act="quit">${t('quit')}</button>`, 'mid shade');
   }
 
   text(title, body) {
-    this.show(`<h2>${title}</h2><div class="text"></div><button class="btn quiet" data-act="settings">${t('close')}</button>`, 'mid');
+    this.show(`<h2>${title}</h2><div class="text"></div><button class="btn quiet" data-act="settings">${t('close')}</button>`, 'mid shade');
     this.el.screen.querySelector('.text').textContent = body;
   }
 

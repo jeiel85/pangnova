@@ -25,6 +25,7 @@ const SHOW = {
   combo: { pins: { text: '×2' } },
   heart: { pins: { path: PATH.heart } },
   relay: { pins: { path: PATH.again } },
+  room: { count: 10 }, // no card: what a theme looks like
 };
 
 export class Demo {

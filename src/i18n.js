@@ -1,5 +1,5 @@
 const KO = {
-  title: '팡노바', ask: '공이 모인 곳을 누르세요', bestScore: '최고 점수', bestStage: '최고 스테이지', bestShot: '한 방 최다',
+  title: '팡노바', board: '팡노바', ask: '공이 모인 곳을 누르세요', bestScore: '최고 점수', bestStage: '최고 스테이지', bestShot: '한 방 최다',
   lab: '연구소', settings: '설정', stage: '스테이지', boss: '보스', goal: '{s}초 안에 {n}개', bossGoal: '방패가 열린 쪽을 노리세요',
   oldChain: '이전 버전의 최대 연쇄 {n}', feverHint: '한 번에 많이 터뜨리면 피버가 빨리 찹니다', fever: '피버', feverOn: '피버, 폭탄 무한',
   surprise: { rain: '황금 비', flood: '와르르', giant: '왕방울' }, crown: '점수 ×{n}', rage: '보스가 공을 뱉습니다',
@@ -26,7 +26,7 @@ const KO = {
   themeName: { night: '밤거리', comic: '만화책', soda: '민트소다', lava: '용암' },
 };
 const EN = {
-  title: 'PANGNOVA', ask: 'Tap where orbs crowd together', bestScore: 'Best score', bestStage: 'Best stage', bestShot: 'Best bomb',
+  title: 'PANGNOVA', board: 'PANG\nNOVA', ask: 'Tap where orbs crowd together', bestScore: 'Best score', bestStage: 'Best stage', bestShot: 'Best bomb',
   lab: 'Lab', settings: 'Settings', stage: 'STAGE', boss: 'BOSS', goal: 'Pop {n} in {s}s', bossGoal: 'Hit it through the open side',
   oldChain: 'Longest chain in the old version: {n}', feverHint: 'Big blasts fill the fever gauge faster', fever: 'FEVER', feverOn: 'FEVER: unlimited bombs',
   surprise: { rain: 'GOLD RAIN', flood: 'FLOOD', giant: 'GIANT' }, crown: 'SCORE ×{n}', rage: 'The boss spits orbs',
